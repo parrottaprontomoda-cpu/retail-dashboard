@@ -77,6 +77,31 @@
     .ord-toast small { color:#64748b; display:block; margin-top:2px; }
     #ordBell.on { color:#059669; border-color:#6ee7b7; }
     body.editing #editBar { display:flex; }
+
+    /* Ricerca e filtri */
+    .cat-chip { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px; font-size:14px; font-weight:600;
+                background:#fff; border:1px solid #e2e8f0; color:#475569; cursor:pointer; }
+    .cat-chip:hover { border-color:#7dd3fc; color:#0369a1; }
+    .cat-chip.on { background:#0284c7; border-color:#0284c7; color:#fff; }
+    #hubSearch::-webkit-search-cancel-button { display:none; }
+    #hubSearchClear { display:none; }
+    #hubSearchClear.on { display:block; }
+    #noResults { display:none; }
+    #noResults.on { display:block; }
+    #hubGrid > a.hub-hide { display:none !important; }
+    #hubGrid > a.hub-first { outline:2px solid #0284c7; outline-offset:3px; }
+    body.editing #finder { opacity:.4; pointer-events:none; }
+
+    /* Vista compatta: solo icona e nome, più voci per riga */
+    body.compact #hubGrid { grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+    @media (min-width:640px) { body.compact #hubGrid { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+    @media (min-width:1024px) { body.compact #hubGrid { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+    body.compact #hubGrid > a { padding:14px !important; display:flex !important; align-items:center; gap:12px; flex-wrap:wrap; }
+    body.compact #hubGrid > a > div:first-of-type:not(.card-tools) { margin:0 !important; width:40px; height:40px; flex:none; }
+    body.compact #hubGrid > a h2 { margin:0 !important; font-size:15px; line-height:1.25; flex:1; min-width:0; }
+    body.compact #hubGrid > a p, body.compact #hubGrid > a > div:last-child { display:none !important; }
+    body.compact #hubGrid > a .card-tools { width:100%; }
+    #compactToggle.on { color:#0284c7; border-color:#7dd3fc; }
     body.editing #editToggle { display:none; }
   </style>
 </head>
@@ -93,7 +118,28 @@
       </p>
     </div>
 
+    <div id="finder" class="mb-4">
+      <div class="relative mb-3">
+        <i class="ph-bold ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl"></i>
+        <input id="hubSearch" type="search" autocomplete="off" placeholder="Cerca: spedizioni, bolle, foto…"
+               class="w-full bg-white border border-slate-200 rounded-2xl pl-12 pr-12 py-3.5 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+        <button id="hubSearchClear" type="button" onclick="clearSearch()" title="Cancella"
+                class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <div id="catChips" class="flex flex-wrap gap-2">
+        <button type="button" data-cat="" class="cat-chip on">Tutte</button>
+        <button type="button" data-cat="analisi" class="cat-chip"><i class="ph-bold ph-chart-bar"></i> Analisi</button>
+        <button type="button" data-cat="prodotti" class="cat-chip"><i class="ph-bold ph-package"></i> Prodotti e merce</button>
+        <button type="button" data-cat="ingrosso" class="cat-chip"><i class="ph-bold ph-handshake"></i> Ingrosso</button>
+        <button type="button" data-cat="logistica" class="cat-chip"><i class="ph-bold ph-truck"></i> Logistica</button>
+      </div>
+    </div>
+
     <div class="flex justify-end gap-2 mb-4">
+      <button id="compactToggle" type="button" onclick="toggleCompact()" title="Mostra le voci più piccole, per vederne di più"
+              class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-brand-600 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm">
+        <i class="ph-bold ph-squares-four"></i> <span id="compactTxt">Vista compatta</span>
+      </button>
       <button id="ordBell" type="button" onclick="ordAskNotif()" title="Avvisi sul dispositivo per i nuovi ordini"
               class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-brand-600 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm">
         <i class="ph-bold ph-bell-ringing"></i> <span id="ordBellTxt">Avvisi ordini</span>
@@ -112,7 +158,7 @@
     <div id="hubGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
       <!-- Card 1: Analisi Magazzino -->
-      <a data-id="magazzino" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/analisi_mag_centrale.html" target="_blank" rel="noopener noreferrer"
+      <a data-id="magazzino" data-cat="analisi" data-keys="giacenze carichi scarichi stock magazzino centrale report" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/analisi_mag_centrale.html" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-5 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-warehouse text-2xl"></i>
@@ -127,7 +173,7 @@
       </a>
 
       <!-- Card 2: Analisi Store (PROTETTA: password o impronta) -->
-      <a data-id="store" id="storeLink" href="#" onclick="return openPw(event)"
+      <a data-id="store" data-cat="analisi" data-keys="vendite negozi punti vendita pos incassi performance password impronta" id="storeLink" href="#" onclick="return openPw(event)"
          data-url="https://parrottaprontomoda-cpu.github.io/retail-dashboard/analisistorepos.html"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-5 group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300">
@@ -143,7 +189,7 @@
       </a>
 
       <!-- Card 3: Riconciliazione -->
-      <a data-id="riconciliazione" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/riconciliazionemovimentistore.html" target="_blank" rel="noopener noreferrer"
+      <a data-id="riconciliazione" data-cat="analisi" data-keys="inventario movimenti ean differenze scorte quadratura note vendite" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/riconciliazionemovimentistore.html" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-5 group-hover:bg-violet-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-arrows-left-right text-2xl"></i>
@@ -158,7 +204,7 @@
       </a>
 
       <!-- Card 4: Catalog Manager -->
-      <a data-id="catalogo" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/catalogmanager.html?c=PA4TJ3" target="_blank" rel="noopener noreferrer"
+      <a data-id="catalogo" data-cat="prodotti" data-keys="prodotti articoli schede catalog manager listino" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/catalogmanager.html?c=PA4TJ3" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-5 group-hover:bg-amber-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-package text-2xl"></i>
@@ -173,7 +219,7 @@
       </a>
 
       <!-- Card 5: Inserimento Immagini Prodotti -->
-      <a data-id="immagini" href="https://script.google.com/macros/s/AKfycbyyelDb-Un_zU_SfcNj7HI07L4ekbzYVoWkRXeokx_BfkWx46rjwjyyHAQvEHLaVmmqUg/exec" target="_blank" rel="noopener noreferrer"
+      <a data-id="immagini" data-cat="prodotti" data-keys="foto immagini scontorno smart product loader carico prodotti" href="https://script.google.com/macros/s/AKfycbyyelDb-Un_zU_SfcNj7HI07L4ekbzYVoWkRXeokx_BfkWx46rjwjyyHAQvEHLaVmmqUg/exec" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-5 group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-image text-2xl"></i>
@@ -188,7 +234,7 @@
       </a>
 
       <!-- Card 6: Gestione Operativa -->
-      <a data-id="operativa" href="https://script.google.com/macros/s/AKfycbwJaJ1ZIiNbqZu6Vbej4Kva8RyxIPGrwWo41nVGvJ4bkuKdcD_BnvHykMR8wy0QmNM2/exec" target="_blank" rel="noopener noreferrer"
+      <a data-id="operativa" data-cat="logistica" data-keys="operazioni flussi gestione operativa" href="https://script.google.com/macros/s/AKfycbwJaJ1ZIiNbqZu6Vbej4Kva8RyxIPGrwWo41nVGvJ4bkuKdcD_BnvHykMR8wy0QmNM2/exec" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-5 group-hover:bg-rose-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-clipboard-text text-2xl"></i>
@@ -203,7 +249,7 @@
       </a>
 
       <!-- Card 7: Riscontro Merci -->
-      <a data-id="riscontro" href="https://script.google.com/macros/s/AKfycbxv8YY_DjvrbLiyQ0Fw9WsebVPCrYwf-LHC6uN-fGOiNA1icCMve4fSoyOJAfCy-9q3/exec" target="_blank" rel="noopener noreferrer"
+      <a data-id="riscontro" data-cat="prodotti" data-keys="bolle fornitori arrivi merce ean codici colli" href="https://script.google.com/macros/s/AKfycbxv8YY_DjvrbLiyQ0Fw9WsebVPCrYwf-LHC6uN-fGOiNA1icCMve4fSoyOJAfCy-9q3/exec" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center mb-5 group-hover:bg-teal-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-truck text-2xl"></i>
@@ -218,7 +264,7 @@
       </a>
 
       <!-- Card 8: Offerte Ingrosso -->
-      <a data-id="offerte" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/OfferteIngrosso.html" target="_blank" rel="noopener noreferrer"
+      <a data-id="offerte" data-cat="ingrosso" data-keys="clienti ingrosso promozioni offerte rischio pagamenti brand" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/OfferteIngrosso.html" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-5 group-hover:bg-sky-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-handshake text-2xl"></i>
@@ -233,7 +279,7 @@
       </a>
 
       <!-- Card 9: Gestione Note Ingrosso -->
-      <a data-id="noteingrosso" href="https://script.google.com/macros/s/AKfycbw7fwWo0RYxCH-Mya74sk-v8_I8ak2dQmREOQupHzZR2KN7fSfKeOozGfwZOt_F6Qxw/exec" target="_blank" rel="noopener noreferrer"
+      <a data-id="noteingrosso" data-cat="ingrosso" data-keys="pos mobile note rilevamenti ordini ingrosso colli segnacolli consegne carico scarico qr" href="https://script.google.com/macros/s/AKfycbw7fwWo0RYxCH-Mya74sk-v8_I8ak2dQmREOQupHzZR2KN7fSfKeOozGfwZOt_F6Qxw/exec" target="_blank" rel="noopener noreferrer"
          class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <div class="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center mb-5 group-hover:bg-orange-600 group-hover:text-white transition-colors duration-300">
           <i class="ph-fill ph-notebook text-2xl"></i>
@@ -248,7 +294,7 @@
       </a>
 
       <!-- Card 10: Ordini Catalogo (con avviso nuovi ordini) -->
-      <a data-id="ordini" id="ordCard" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/GestioneOrdini.html" target="_blank" rel="noopener noreferrer"
+      <a data-id="ordini" data-cat="ingrosso" data-keys="ordini catalogo whatsapp clienti fornitore consegna" id="ordCard" href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/GestioneOrdini.html" target="_blank" rel="noopener noreferrer"
          class="relative group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <span class="ord-badge" id="ordBadge"></span>
         <div class="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-5 group-hover:bg-red-600 group-hover:text-white transition-colors duration-300">
@@ -263,10 +309,31 @@
         </div>
       </a>
 
+      <!-- Card 11: Spedizioni -->
+      <a data-id="spedizioni" data-cat="logistica" data-keys="spedizioni corriere pacchi etichette indirizzi siti web ecommerce prestashop ingrosso tracking"
+         href="https://script.google.com/macros/s/AKfycbyudDuLoE1LC8m425Q-OV8qkVV_X2lMHB9pIN86bHEGfxJ_ok_F9eOqOcz0-uYMHq3TiQ/exec" target="_blank" rel="noopener noreferrer"
+         class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+        <div class="w-12 h-12 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center mb-5 group-hover:bg-cyan-600 group-hover:text-white transition-colors duration-300">
+          <i class="ph-fill ph-truck text-2xl"></i>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900 mb-2">Spedizioni</h2>
+        <p class="text-sm text-slate-500 mb-6 leading-relaxed">
+          Spedizioni degli ordini dei siti web e dell'ingrosso: inserimento, stato e stampa delle etichette indirizzi.
+        </p>
+        <div class="flex items-center text-cyan-600 text-sm font-semibold group-hover:gap-2 transition-all">
+          Apri Strumento <i class="ph-bold ph-arrow-right ml-1"></i>
+        </div>
+      </a>
+
+    </div>
+
+    <div id="noResults" class="text-center text-slate-500 py-10">
+      Nessuna applicazione trovata per "<b id="noResultsQ"></b>".
+      <button type="button" onclick="clearSearch()" class="ml-1 text-brand-600 font-semibold underline">Mostra tutte</button>
     </div>
 
     <div class="text-center mt-12 text-slate-400 text-xs font-medium uppercase tracking-wider">
-      Sistemi di Analisi e Controllo &copy; 2026 &middot; v7
+      Sistemi di Analisi e Controllo &copy; 2026 &middot; v8
     </div>
   </div>
 
@@ -553,6 +620,7 @@
     }
 
     function startEdit() {
+      $("hubSearch").value = ""; setCat("");
       document.body.classList.add("editing");
       addTools();
       if (window.Sortable && !sortable) {
@@ -586,6 +654,75 @@
       var saved = JSON.parse(localStorage.getItem(ORDER_KEY) || "null");
       if (Array.isArray(saved)) applyOrder(saved);
     } catch (e) {}
+
+    // ---------- Ricerca, categorie e vista compatta ----------
+    var CAT_KEY = "retailhub_categoria_v1", COMPACT_KEY = "retailhub_compatta_v1";
+    var curCat = "";
+    function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+
+    function applyFilter() {
+      var q = norm($("hubSearch").value).trim();
+      var words = q ? q.split(/\s+/) : [];
+      var first = null, shown = 0;
+      cards().forEach(function (a) {
+        var testo = norm(a.querySelector("h2").textContent + " " + (a.querySelector("p") ? a.querySelector("p").textContent : "") + " " + (a.getAttribute("data-keys") || ""));
+        var okCat = !curCat || a.getAttribute("data-cat") === curCat;
+        var okTxt = words.every(function (w) { return testo.indexOf(w) >= 0; });
+        var vis = okCat && okTxt;
+        a.classList.toggle("hub-hide", !vis);
+        a.classList.remove("hub-first");
+        if (vis) { shown++; if (!first) first = a; }
+      });
+      if (q && first) first.classList.add("hub-first");
+      $("hubSearchClear").classList.toggle("on", !!q);
+      $("noResultsQ").textContent = $("hubSearch").value;
+      $("noResults").classList.toggle("on", shown === 0);
+    }
+
+    function setCat(c) {
+      curCat = c || "";
+      Array.prototype.forEach.call(document.querySelectorAll(".cat-chip"), function (b) { b.classList.toggle("on", b.getAttribute("data-cat") === curCat); });
+      try { localStorage.setItem(CAT_KEY, curCat); } catch (e) {}
+      applyFilter();
+    }
+
+    function clearSearch() {
+      $("hubSearch").value = "";
+      if (curCat) setCat(""); else applyFilter();
+      $("hubSearch").focus();
+    }
+
+    function toggleCompact(force) {
+      var on = typeof force === "boolean" ? force : !document.body.classList.contains("compact");
+      document.body.classList.toggle("compact", on);
+      $("compactToggle").classList.toggle("on", on);
+      $("compactTxt").textContent = on ? "Vista estesa" : "Vista compatta";
+      try { localStorage.setItem(COMPACT_KEY, on ? "1" : "0"); } catch (e) {}
+    }
+
+    $("catChips").addEventListener("click", function (e) {
+      var b = e.target.closest(".cat-chip");
+      if (b) setCat(b.getAttribute("data-cat"));
+    });
+    $("hubSearch").addEventListener("input", applyFilter);
+    $("hubSearch").addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { clearSearch(); return; }
+      if (e.key === "Enter") {
+        // Invio apre la prima voce trovata
+        var a = grid.querySelector("a.hub-first") || grid.querySelector("a:not(.hub-hide)");
+        if (a) { e.preventDefault(); a.click(); }
+      }
+    });
+    // Tasto "/" da qualsiasi punto: va alla ricerca
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "/" && document.activeElement !== $("hubSearch") && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) {
+        e.preventDefault(); $("hubSearch").focus();
+      }
+    });
+
+    try { curCat = localStorage.getItem(CAT_KEY) || ""; } catch (e) {}
+    try { toggleCompact(localStorage.getItem(COMPACT_KEY) === "1"); } catch (e) {}
+    setCat(curCat);
 
     $("pwInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") checkPw();
