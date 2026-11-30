@@ -121,7 +121,7 @@
     <div id="finder" class="mb-4">
       <div class="relative mb-3">
         <i class="ph-bold ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl"></i>
-        <input id="hubSearch" type="search" autocomplete="off" placeholder="Cerca: spedizioni, bolle, foto…"
+        <input id="hubSearch" type="search" name="hub_cerca_app" autocomplete="off" autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-form-type="other" placeholder="Cerca: spedizioni, bolle, foto…"
                class="w-full bg-white border border-slate-200 rounded-2xl pl-12 pr-12 py-3.5 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
         <button id="hubSearchClear" type="button" onclick="clearSearch()" title="Cancella"
                 class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100"><i class="ph-bold ph-x"></i></button>
@@ -333,7 +333,7 @@
     </div>
 
     <div class="text-center mt-12 text-slate-400 text-xs font-medium uppercase tracking-wider">
-      Sistemi di Analisi e Controllo &copy; 2026 &middot; v8
+      Sistemi di Analisi e Controllo &copy; 2026 &middot; v8.1
     </div>
   </div>
 
@@ -682,7 +682,6 @@
     function setCat(c) {
       curCat = c || "";
       Array.prototype.forEach.call(document.querySelectorAll(".cat-chip"), function (b) { b.classList.toggle("on", b.getAttribute("data-cat") === curCat); });
-      try { localStorage.setItem(CAT_KEY, curCat); } catch (e) {}
       applyFilter();
     }
 
@@ -720,9 +719,13 @@
       }
     });
 
-    try { curCat = localStorage.getItem(CAT_KEY) || ""; } catch (e) {}
     try { toggleCompact(localStorage.getItem(COMPACT_KEY) === "1"); } catch (e) {}
-    setCat(curCat);
+    // A ogni apertura si parte da ricerca vuota e categoria "Tutte"
+    // (il browser a volte rimette nella casella testi vecchi: si cancellano)
+    function resetFinder() { $("hubSearch").value = ""; setCat(""); }
+    resetFinder();
+    window.addEventListener("pageshow", resetFinder);
+    setTimeout(function () { if (document.activeElement !== $("hubSearch")) resetFinder(); }, 600);
 
     $("pwInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") checkPw();
