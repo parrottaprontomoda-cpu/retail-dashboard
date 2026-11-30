@@ -187,6 +187,13 @@
   .card .condividi { position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; border: none; background: #25D366; color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
   .btn-share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 12px 0 4px; border: none; border-radius: 12px; padding: 12px; background: #25D366; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; }
   .btn-share small { font-weight: 600; opacity: .9; }
+  /* condivisione Instagram */
+  .btn-ig { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); margin-top: 0; }
+  #v-ig { align-items: center; padding: 16px; } #v-ig .foglio { border-radius: 18px; max-width: 420px; max-height: 94vh; }
+  .ig-prev { display: block; width: 100%; max-width: 240px; margin: 0 auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 14px; background: #111; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  .ig-passi { font-size: 13.5px; line-height: 1.45; margin: 12px 0 0; padding-left: 20px; }
+  .ig-az { display: grid; gap: 8px; margin-top: 12px; }
+  .ig-az .btn-share { margin: 0; }
   #stato { text-align: center; padding: 40px 16px; color: var(--mute); }
   .ld { max-width: 420px; margin: 0 auto; }
   .ld-t { font-size: 17px; font-weight: 800; color: var(--ink, #111); margin-bottom: 14px; }
@@ -337,6 +344,28 @@
     <button class="x" onclick="chiudiProdotto()" aria-label="Chiudi">×</button>
     <div class="scorri" id="prod-corpo"></div>
     <div class="piede"><button class="btn sec" onclick="chiudiProdotto()">← Continua</button><button class="btn" id="prod-vai" onclick="vaiOrdine()">🛒 Il mio ordine</button></div>
+  </div>
+</div>
+
+<!-- condivisione Instagram: immagine 1080x1920 pronta per storia o post -->
+<div class="velo" id="v-ig" onclick="if (event.target === this) chiudiInstagram()">
+  <div class="foglio">
+    <button class="x" onclick="chiudiInstagram()" aria-label="Chiudi">×</button>
+    <div class="scorri" style="padding:18px 18px 12px">
+      <h2 style="margin:0 40px 10px 0">📸 Condividi su Instagram</h2>
+      <img id="ig-prev" class="ig-prev" alt="Anteprima della storia">
+      <div class="nota" id="ig-stato" style="text-align:center"></div>
+      <ol class="ig-passi">
+        <li>Tocca <b>Condividi</b> e scegli <b>Instagram → Storia</b> (o Post).</li>
+        <li>Il link del prodotto viene copiato da solo: nella storia aggiungi lo sticker <b>🔗 Link</b> e incollalo.</li>
+        <li>Pubblica! Chi tocca il link apre l'offerta e ordina su WhatsApp.</li>
+      </ol>
+      <div class="ig-az">
+        <button class="btn-share btn-ig" id="ig-share" onclick="condividiInstagram()" hidden>📸 Condividi su Instagram</button>
+        <button class="btn sec" id="ig-salva" onclick="salvaStoria()" hidden>⬇️ Salva l'immagine</button>
+        <button class="btn sec" onclick="copiaLinkIg()">🔗 Copia il link</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -970,7 +999,7 @@
     if (!daPop) { try { if (history.state && history.state.b2c) history.back(); } catch (e) {} }
   }
   window.addEventListener('popstate', () => { if (APERTO) chiudiProdotto(true); else if ($('v-ord').classList.contains('show')) chiudiCarrello(true); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('v-ord').classList.contains('show')) chiudiCarrello(); else chiudiProdotto(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('v-ig').classList.contains('show')) { chiudiInstagram(); return; } if ($('v-ord').classList.contains('show')) chiudiCarrello(); else chiudiProdotto(); } });
 
   function cellaHtml(v, et) {
     if (!v) return '<div class="cella vuota">—</div>';
@@ -1006,6 +1035,7 @@
       ${s && g.min30 > 0 ? `<div class="omnibus">Prezzo più basso degli ultimi 30 giorni: ${eur(g.min30)}</div>` : ''}
       ${inNeg(g) ? `<div class="neg-bdg" style="font-size:13px;padding:4px 10px">🏪 Disponibile da ${esc(NEG)}</div>` : ''}
       <button class="btn-share" data-a="condividi">📲 Condividi su WhatsApp <small>con un amico</small></button>
+      <button class="btn-share btn-ig" data-a="instagram">📸 Condividi su Instagram <small>storia o post</small></button>
       ${g.notaPulita ? `<div class="nota-box">${esc(g.notaPulita)}</div>` : ''}
       ${g.descrPulita ? `<p class="descr">${esc(g.descrPulita)}</p>` : ''}
       ${g.tags.length ? `<div class="tags" id="htags">${g.tags.slice(0, 10).map(t => `<button class="htag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
@@ -1037,17 +1067,18 @@
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, g = GRUPPI.find(x => x.key === APERTO);
     if (a === 'condividi') { condividiProdotto(g.key); return; }
+    if (a === 'instagram') { apriInstagram(g.key); return; }
     if (a === 'gp' || a === 'gn') { const n = g.imgs.length; GPOS[g.key] = ((GPOS[g.key] || 0) + (a === 'gn' ? 1 : -1) + n) % n; disegnaProdotto(); return; }
     if (b.disabled) return;
     cambia(b.dataset.id, a === 'piu' ? 1 : -1);
   });
   // ===== CONDIVISIONE SU WHATSAPP =====
   // Il link apre il catalogo completo, con il prodotto condiviso già aperto (stesso negozio di chi condivide)
-  function linkProdotto(g) {
+  function linkProdotto(g, fonte) {
     const q = new URLSearchParams();
     if (NEG_PARAM) q.set('negozio', NEG_PARAM);
     q.set('p', g.key);
-    q.set('fonte', 'passaparola');
+    q.set('fonte', fonte || 'passaparola');   // 'instagram' per i link messi nelle storie
     return location.origin + location.pathname + '?' + q.toString();   // mai il codice amministratore
   }
   function testoCondivisione(g) {
@@ -1085,6 +1116,118 @@
     }
     window.open('https://wa.me/?text=' + encodeURIComponent(testo), '_blank');
   }
+  // ===== CONDIVISIONE SU INSTAGRAM =====
+  // Instagram non accetta testo o link dal web: si crea un'immagine 1080x1920 (storia) con foto, prezzo e sconto,
+  // si condivide con il menu del telefono (scegliendo Instagram) e il link va nello sticker "Link" della storia.
+  const STORIE = {};
+  let IG_K = null;
+  const chiaveIg = g => g.key + '|' + prezzoFinale(g) + '|' + (NEG || '');
+  async function caricaFotoCanvas(url) {
+    if (!url) return null;
+    try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); if (!/^image\//.test(b.type)) throw 0; return await createImageBitmap(b); } catch (e) {}
+    return new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; });
+  }
+  function rettTondo(x, a, b, w, h, r) {
+    x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r);
+    x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
+  }
+  function righeTesto(x, t, max, nMax) {
+    const out = []; let r = '';
+    String(t || '').split(/\s+/).filter(Boolean).forEach(p => { const y = r ? r + ' ' + p : p; if (x.measureText(y).width > max && r) { out.push(r); r = p; } else r = y; });
+    if (r) out.push(r);
+    if (out.length > nMax) { out.length = nMax; out[nMax - 1] = out[nMax - 1].replace(/\s+\S*$/, '') + '…'; }
+    return out;
+  }
+  async function creaStoria(g) {
+    const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', s = scontoAttivo(g);
+    // sfondo
+    const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#111'); gr.addColorStop(1, '#2a0a0e');
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    // testata
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#bbb'; x.font = '700 34px ' + F;
+    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 130);
+    x.font = '900 116px ' + F;
+    const w1 = x.measureText('BLACK ').width, w2 = x.measureText('FRIDAY').width, x0 = (W - w1 - w2) / 2;
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('BLACK ', x0, 270); x.fillStyle = '#e11d2e'; x.fillText('FRIDAY', x0 + w1, 270);
+    x.textAlign = 'center';
+    // foto
+    const fx = 90, fy = 330, fw = 900, fh = 860;
+    x.fillStyle = '#fff'; rettTondo(x, fx, fy, fw, fh, 40); x.fill();
+    const img = await caricaFotoCanvas(g.imgs[0]);
+    if (img) {
+      const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight, k = Math.min((fw - 80) / iw, (fh - 80) / ih);
+      x.drawImage(img, fx + (fw - iw * k) / 2, fy + (fh - ih * k) / 2, iw * k, ih * k);
+    } else { x.fillStyle = '#999'; x.font = '600 44px ' + F; x.fillText('📷', W / 2, fy + fh / 2); }
+    if (s) {
+      const t = '-' + (Number.isInteger(s) ? s : s.toFixed(1)) + '%';
+      x.font = '900 76px ' + F; const tw = x.measureText(t).width + 56;
+      x.fillStyle = '#e11d2e'; rettTondo(x, fx + 30, fy + 30, tw, 110, 22); x.fill();
+      x.fillStyle = '#fff'; x.fillText(t, fx + 30 + tw / 2, fy + 112);
+    }
+    // nome
+    let y = 1290;
+    x.fillStyle = '#fff'; x.font = '800 60px ' + F;
+    righeTesto(x, g.nome, 920, 2).forEach(r => { x.fillText(r, W / 2, y); y += 74; });
+    // prezzo
+    y += 70;
+    x.font = '900 130px ' + F; x.fillStyle = s ? '#ff3b4a' : '#fff';
+    x.fillText(eur(prezzoFinale(g)), W / 2, y);
+    if (s) {
+      y += 80; x.font = '600 60px ' + F; x.fillStyle = '#aaa';
+      const v = eur(g.prezzo), vw = x.measureText(v).width; x.fillText(v, W / 2, y);
+      x.fillRect(W / 2 - vw / 2 - 6, y - 20, vw + 12, 5);
+      if (g.fino) { y += 64; x.font = '700 40px ' + F; x.fillStyle = '#ffb4ba'; x.fillText('Offerta fino al ' + dataIt(g.fino), W / 2, y); }
+    }
+    // piede: qui va lo sticker Link
+    x.font = '800 44px ' + F; x.fillStyle = '#fff'; x.fillText('👇 Tocca il link per ordinarlo', W / 2, 1775);
+    x.font = '600 34px ' + F; x.fillStyle = '#bbb'; x.fillText('Ritiro gratuito in negozio · ordini su WhatsApp', W / 2, 1845);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('immagine non creata');
+    const file = new File([blob], 'blackfriday-' + String(g.key).replace(/[^\w-]/g, '') + '.jpg', { type: 'image/jpeg' });
+    return { file, url: URL.createObjectURL(blob) };
+  }
+  async function apriInstagram(k) {
+    const g = GRUPPI.find(x => x.key === k); if (!g) return;
+    IG_K = k;
+    $('ig-prev').removeAttribute('src'); $('ig-stato').textContent = '⏳ Preparo l\'immagine…';
+    $('ig-share').hidden = true; $('ig-salva').hidden = true;
+    $('v-ig').classList.add('show');
+    traccia('instagram-apri', g.nome);
+    const ck = chiaveIg(g);
+    try {
+      const st = STORIE[ck] || (STORIE[ck] = await creaStoria(g));
+      if (IG_K !== k) return;
+      $('ig-prev').src = st.url;
+      let puo = false; try { puo = !!(navigator.canShare && navigator.canShare({ files: [st.file] })); } catch (e) {}
+      $('ig-share').hidden = !puo; $('ig-salva').hidden = false;
+      $('ig-stato').textContent = puo ? '' : 'Da computer: salva l\'immagine e caricala dal telefono su Instagram.';
+    } catch (e) { delete STORIE[ck]; $('ig-stato').textContent = 'Non riesco a preparare l\'immagine. Riprova.'; }
+  }
+  function chiudiInstagram() { $('v-ig').classList.remove('show'); IG_K = null; }
+  const storiaAperta = () => { const g = GRUPPI.find(x => x.key === IG_K); return g ? { g, st: STORIE[chiaveIg(g)] } : {}; };
+  function copiaTesto(t) { try { if (navigator.clipboard) return navigator.clipboard.writeText(t).then(() => true, () => false); } catch (e) {} return Promise.resolve(false); }
+  function copiaLinkIg() {
+    const { g } = storiaAperta(); if (!g) return;
+    const u = linkProdotto(g, 'instagram');
+    copiaTesto(u).then(ok => ok ? avviso('🔗 Link copiato: incollalo nello sticker Link della storia', 4000) : window.prompt('Copia il link:', u));
+  }
+  async function condividiInstagram() {
+    const { g, st } = storiaAperta(); if (!st) return;
+    copiaTesto(linkProdotto(g, 'instagram'));   // pronto da incollare nello sticker Link
+    traccia('condivisione-ig', g.nome);
+    try { await navigator.share({ files: [st.file] }); avviso('🔗 Link già copiato: aggiungi lo sticker Link e incollalo', 5000); }
+    catch (e) { if (e && e.name === 'AbortError') return; avviso('Condivisione non riuscita: salva l\'immagine e caricala da Instagram', 5000); }
+  }
+  function salvaStoria() {
+    const { g, st } = storiaAperta(); if (!st) return;
+    const a = document.createElement('a'); a.href = st.url; a.download = st.file.name; document.body.appendChild(a); a.click(); a.remove();
+    copiaTesto(linkProdotto(g, 'instagram'));
+    traccia('condivisione-ig', g.nome);
+    avviso('⬇️ Immagine salvata · 🔗 link copiato', 4000);
+  }
+
   // Arrivo da un link condiviso: apro il prodotto; se è finito avviso e lascio il catalogo
   function apriCondiviso(fresco) {
     if (!P_PARAM || P_FATTO) return;
