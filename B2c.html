@@ -1158,55 +1158,64 @@
     return out;
   }
   async function creaStoria(g) {
+    // Formato storia 1080x1920. La foto occupa l'80% dell'immagine (1040x1595);
+    // nome e prezzo stanno in un riquadro sopra la foto, in basso a sinistra.
     const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'), F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', s = scontoAttivo(g);
-    // sfondo
+    // sfondo verde con neve
     const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d5c3f'); gr.addColorStop(0.55, '#0f3d2a'); gr.addColorStop(1, '#0a2a1d');
     x.fillStyle = gr; x.fillRect(0, 0, W, H);
-    // neve (sempre uguale: posizioni da un generatore fisso)
     let seme = 7; const rnd = () => (seme = (seme * 9301 + 49297) % 233280) / 233280;
-    for (let n = 0; n < 140; n++) { x.globalAlpha = 0.25 + rnd() * 0.6; x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2); x.fill(); }
+    for (let n = 0; n < 120; n++) { x.globalAlpha = 0.25 + rnd() * 0.6; x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2); x.fill(); }
     x.globalAlpha = 1;
-    // cornice dorata
-    x.strokeStyle = '#d4af37'; x.lineWidth = 6; rettTondo(x, 30, 30, W - 60, H - 60, 36); x.stroke();
-    // testata
+    // testata compatta
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    x.fillStyle = '#cfe3d6'; x.font = '700 30px ' + F;
-    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 92);
-    x.fillStyle = '#f5d061'; x.font = '800 40px ' + F; x.fillText('🎄 SPECIALE NATALE 🎄', W / 2, 150);
-    x.font = '900 100px ' + F; x.fillStyle = '#fff'; x.fillText('OFFERTE', W / 2, 255);
-    x.font = '900 74px ' + F; x.fillStyle = '#f5d061'; x.fillText('E PROMOZIONI', W / 2, 338);
-    // foto
-    const fx = 90, fy = 380, fw = 900, fh = 820;
-    x.fillStyle = '#fff'; rettTondo(x, fx, fy, fw, fh, 40); x.fill();
+    x.fillStyle = '#cfe3d6'; x.font = '700 26px ' + F;
+    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 52);
+    x.fillStyle = '#f5d061'; x.font = '900 50px ' + F; x.fillText('🎄 OFFERTE E PROMOZIONI 🎄', W / 2, 118);
+    // foto: 80% dell'immagine
+    const fx = 20, fy = 150, fw = 1040, fh = 1595;
+    x.save(); rettTondo(x, fx, fy, fw, fh, 34); x.fillStyle = '#fff'; x.fill(); x.clip();
     const img = await caricaFotoCanvas(g.imgs[0]);
     if (img) {
-      const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight, k = Math.min((fw - 80) / iw, (fh - 80) / ih);
+      const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight, k = Math.min((fw - 20) / iw, (fh - 20) / ih);
       x.drawImage(img, fx + (fw - iw * k) / 2, fy + (fh - ih * k) / 2, iw * k, ih * k);
-    } else { x.fillStyle = '#999'; x.font = '600 44px ' + F; x.fillText('📷', W / 2, fy + fh / 2); }
+    } else { x.fillStyle = '#999'; x.font = '600 80px ' + F; x.fillText('📷', W / 2, fy + fh / 2); }
+    x.restore();
+    x.strokeStyle = '#d4af37'; x.lineWidth = 5; rettTondo(x, fx, fy, fw, fh, 34); x.stroke();
+    // sconto in alto a sinistra, con la data di fine sotto
     if (s) {
       const t = '-' + (Number.isInteger(s) ? s : s.toFixed(1)) + '%';
-      x.font = '900 76px ' + F; const tw = x.measureText(t).width + 56;
-      x.fillStyle = '#e11d2e'; rettTondo(x, fx + 30, fy + 30, tw, 110, 22); x.fill();
-      x.fillStyle = '#fff'; x.fillText(t, fx + 30 + tw / 2, fy + 112);
+      x.font = '900 84px ' + F; const tw = x.measureText(t).width + 60;
+      x.fillStyle = '#e11d2e'; rettTondo(x, fx + 26, fy + 26, tw, 118, 24); x.fill();
+      x.fillStyle = '#fff'; x.fillText(t, fx + 26 + tw / 2, fy + 114);
+      if (g.fino) {
+        x.font = '800 30px ' + F; const ft = 'fino al ' + dataIt(g.fino).slice(0, 5), fw2 = x.measureText(ft).width + 36;
+        x.fillStyle = 'rgba(10,42,29,.9)'; rettTondo(x, fx + 26, fy + 156, fw2, 52, 16); x.fill();
+        x.fillStyle = '#f5d061'; x.fillText(ft, fx + 26 + fw2 / 2, fy + 193);
+      }
     }
-    // nome
-    let y = 1290;
-    x.fillStyle = '#fff'; x.font = '800 60px ' + F;
-    righeTesto(x, g.nome, 920, 2).forEach(r => { x.fillText(r, W / 2, y); y += 74; });
-    // prezzo
-    y += 70;
-    x.font = '900 130px ' + F; x.fillStyle = s ? '#ff4d5a' : '#fff';
-    x.fillText(eur(prezzoFinale(g)), W / 2, y);
+    // riquadro nome + prezzo in basso a sinistra sulla foto
+    x.textAlign = 'left';
+    x.font = '800 36px ' + F; const nomi = righeTesto(x, g.nome, 560, 2);
+    const ch = 50 + nomi.length * 44 + 100, cx = fx + 24, cy = fy + fh - 24 - ch;
+    x.font = '900 78px ' + F; const pw = x.measureText(eur(prezzoFinale(g))).width;
+    x.font = '700 38px ' + F; const vw = s ? x.measureText(eur(g.prezzo)).width + 24 : 0;
+    const cw = Math.max(600, Math.min(fw - 48, pw + vw + 64));
+    x.fillStyle = 'rgba(10,42,29,.95)'; rettTondo(x, cx, cy, cw, ch, 26); x.fill();
+    x.strokeStyle = '#d4af37'; x.lineWidth = 3; rettTondo(x, cx, cy, cw, ch, 26); x.stroke();
+    x.fillStyle = '#fff'; x.font = '800 36px ' + F;
+    nomi.forEach((r, i) => x.fillText(r, cx + 32, cy + 56 + i * 44));
+    const py = cy + ch - 34;
+    x.font = '900 78px ' + F; x.fillStyle = s ? '#ff5a66' : '#fff'; x.fillText(eur(prezzoFinale(g)), cx + 32, py);
     if (s) {
-      y += 80; x.font = '600 60px ' + F; x.fillStyle = '#b9cbbf';
-      const v = eur(g.prezzo), vw = x.measureText(v).width; x.fillText(v, W / 2, y);
-      x.fillRect(W / 2 - vw / 2 - 6, y - 20, vw + 12, 5);
-      if (g.fino) { y += 64; x.font = '700 40px ' + F; x.fillStyle = '#f5d061'; x.fillText('Offerta fino al ' + dataIt(g.fino), W / 2, y); }
+      const ox = cx + 32 + pw + 24; x.font = '700 38px ' + F; x.fillStyle = '#b9cbbf'; x.fillText(eur(g.prezzo), ox, py - 6);
+      x.fillRect(ox - 4, py - 20, vw - 16, 4);
     }
-    // piede: qui va lo sticker Link
-    x.font = '800 44px ' + F; x.fillStyle = '#fff'; x.fillText('🎁 Tocca il link per ordinarlo', W / 2, 1775);
-    x.font = '600 34px ' + F; x.fillStyle = '#cfe3d6'; x.fillText('Ritiro gratuito in negozio · ordini su WhatsApp', W / 2, 1845);
+    // piede (qui di solito va lo sticker Link)
+    x.textAlign = 'center';
+    x.font = '800 40px ' + F; x.fillStyle = '#fff'; x.fillText('🎁 Tocca il link per ordinarlo', W / 2, 1815);
+    x.font = '600 28px ' + F; x.fillStyle = '#cfe3d6'; x.fillText('Ritiro gratuito in negozio · ordini su WhatsApp', W / 2, 1866);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
     if (!blob) throw new Error('immagine non creata');
     const file = new File([blob], 'natale-' + String(g.key).replace(/[^\w-]/g, '') + '.jpg', { type: 'image/jpeg' });
