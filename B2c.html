@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Black Friday · Peplo · Caramello · Parrotta Point</title>
+<title>Offerte e Promozioni · Peplo · Caramello · Parrotta Point</title>
 <style>
   :root { --bg:#f5f4f1; --card:#fff; --ink:#141414; --mute:#6f6f6f; --line:#e3e1dc; --accent:#e11d2e; --accent-d:#b3121f; --ok:#16a34a; --warn:#d97706; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -14,9 +14,25 @@
   /* ---------- testata ---------- */
   header { background: #111; color: #fff; padding: 18px 16px 14px; text-align: center; }
   .marchi { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #bbb; }
-  h1 { margin: 4px 0 2px; font-size: 34px; line-height: 1; letter-spacing: .02em; font-weight: 900; }
+  h1 { margin: 4px 0 2px; font-size: clamp(26px, 8vw, 40px); line-height: 1.05; letter-spacing: .02em; font-weight: 900; }
   h1 span { color: var(--accent); }
   .sub { font-size: 13px; color: #ddd; margin: 4px 0 0; }
+  /* ---------- tema Natale (per tornare allo stile normale togli class="natale" dal tag body) ---------- */
+  .natale-sola { display: none; }
+  body.natale .natale-sola { display: block; }
+  body.natale header { position: relative; overflow: hidden; background: radial-gradient(ellipse at top, #1d5c3f 0%, #0f3d2a 55%, #0a2a1d 100%); border-bottom: 4px solid #d4af37; }
+  body.natale header > *:not(.neve) { position: relative; z-index: 1; }
+  body.natale h1 span { color: #f5d061; }
+  h1 span { display: block; font-size: .82em; }
+  body.natale .marchi { color: #cfe3d6; }
+  .natale-tit { font-size: 12.5px; font-weight: 800; letter-spacing: .2em; color: #f5d061; margin: 6px 0 2px; }
+  body.natale .info { background: #fff8f0; border-bottom: 1px solid #f1d9b5; }
+  body.natale .benv-top { background: radial-gradient(ellipse at top, #1d5c3f 0%, #0f3d2a 70%); border-bottom: 3px solid #d4af37; }
+  body.natale #conto { background: #b3121f; border: 1px solid #f5d061; }
+  .neve { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .neve i { position: absolute; top: -12px; border-radius: 50%; background: #fff; opacity: .85; animation: cade linear infinite; }
+  @keyframes cade { from { transform: translate(0, -10px); } to { transform: translate(18px, 220px); } }
+  @media (prefers-reduced-motion: reduce) { .neve { display: none; } }
   #conto { display: none; margin: 12px auto 0; max-width: 420px; background: var(--accent); border-radius: 12px; padding: 8px 12px; }
   #conto.show { display: block; }
   #conto small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
@@ -263,12 +279,14 @@
   .stat-h { font-size: 13px; font-weight: 800; margin: 12px 0 0; }
 </style>
 </head>
-<body>
+<body class="natale">
 
 <header>
+  <div class="neve" id="neve" aria-hidden="true"></div>
   <div class="marchi">Peplo · Caramello · Parrotta Point</div>
-  <h1>BLACK <span>FRIDAY</span></h1>
-  <p class="sub">Le offerte da non perdere — ordina qui, ti rispondiamo su WhatsApp</p>
+  <div class="natale-tit natale-sola">🎄 SPECIALE NATALE 🎄</div>
+  <h1>OFFERTE <span>E PROMOZIONI</span></h1>
+  <p class="sub">Le offerte di Natale da non perdere — ordina qui, ti rispondiamo su WhatsApp</p>
   <div id="conto"><small>La promozione finisce tra</small><b id="conto-t">--</b></div>
 </header>
 <div id="admin-bar">
@@ -315,7 +333,7 @@
   <div class="foglio">
     <button class="x" onclick="chiudiBenvenuto()" aria-label="Chiudi">×</button>
     <div class="scorri" style="padding:0">
-      <div class="benv-top"><small>BLACK FRIDAY</small><h2 id="benv-tit">Benvenuto nelle offerte</h2><p id="benv-sub">Scegli il punto vendita: ognuno ha le sue offerte</p></div>
+      <div class="benv-top"><small>🎄 OFFERTE E PROMOZIONI DI NATALE</small><h2 id="benv-tit">Benvenuto nelle offerte</h2><p id="benv-sub">Scegli il punto vendita: ognuno ha le sue offerte</p></div>
       <div class="benv-neg" id="benv-neg"></div>
       <p class="nota" style="text-align:center;margin:4px 16px 10px">Tocca un negozio per vedere le sue offerte. Il ritiro è gratuito in tutti i punti vendita.</p>
     </div>
@@ -435,7 +453,7 @@
     { icona: '🎟️', testo: 'OGNI ' + COUPON_SOGLIA + ' € DI SPESA RICEVI UN COUPON DA ' + COUPON_VALORE + ' €', breve: 'Ogni ' + COUPON_SOGLIA + ' € di spesa ricevi un coupon da ' + COUPON_VALORE + ' €' },
     { icona: '⭐', testo: 'CLIENTE REGISTRATO? ACCUMULI ANCHE I PUNTI FEDELTÀ SU OGNI ACQUISTO', breve: 'Se sei cliente registrato accumuli anche i punti su ogni acquisto' }
   ];
-  const TITOLO_ORDINE = 'ORDINE BLACK FRIDAY';
+  const TITOLO_ORDINE = 'ORDINE OFFERTE E PROMOZIONI';
   const NUOVO_GIORNI = 7;   // un prodotto è "nuovo" se caricato negli ultimi N giorni
   const CACHE_KEY = 'b2c_cache_v1', CARRELLO_KEY = 'b2c_carrello_v1', NOME_KEY = 'b2c_nome', PROFILO_KEY = 'b2c_profilo_v1', VID_KEY = 'b2c_vid';
 
@@ -531,7 +549,7 @@
   function apriBenvenuto() {
     const l = CONFIG.puntiRitiro || [];
     if (!l.length) return;
-    $('benv-tit').textContent = NEG ? 'Benvenuto nelle offerte di ' + NEG : 'Benvenuto nelle offerte Black Friday';
+    $('benv-tit').textContent = NEG ? 'Benvenuto nelle offerte di ' + NEG : 'Benvenuto nelle offerte e promozioni';
     $('benv-sub').textContent = NEG ? 'Scopri anche le offerte degli altri nostri punti vendita' : 'Scegli il punto vendita: ognuno ha le sue offerte';
     $('benv-neg').innerHTML = l.map((n, i) => {
       const qui = n === NEG;
@@ -566,7 +584,8 @@
     const t0 = Date.now();
     const stima = Math.min(Math.max(parseFloat(lsGet('b2c_tload')) || 25, 8), 60);
     const frasi = [
-      '🔥 Stiamo scegliendo per te le offerte Black Friday',
+      '🎄 Stiamo scegliendo per te le offerte di Natale',
+      '🎁 Idee regalo per tutta la famiglia, a prezzi speciali',
       '🛍️ Ritiro gratuito nei nostri negozi, senza costi',
       '🚚 Preferisci riceverlo a casa? Spedizione a soli ' + eur(CONFIG.spedizione),
       '💬 Ordini su WhatsApp: ti rispondiamo noi, niente registrazioni',
@@ -1084,7 +1103,7 @@
   function testoCondivisione(g) {
     const s = scontoAttivo(g);
     const prezzo = s ? `a soli ${eur(prezzoFinale(g))} invece di ${eur(g.prezzo)} (-${Number.isInteger(s) ? s : s.toFixed(1)}%)` : `a ${eur(g.prezzo)}`;
-    return `🖤 Guarda cosa ho trovato al Black Friday!\n*${g.nome}* ${prezzo} 🔥\n` +
+    return `🎄 Guarda che offerta di Natale ho trovato!\n*${g.nome}* ${prezzo} 🔥\n` +
       (g.esaurito ? '' : '⏳ Pezzi limitati, corri a vederlo!\n') +
       `👉 ${linkProdotto(g)}\n\nNel link trovi anche tutto il catalogo delle offerte 🛍️`;
   }
@@ -1142,18 +1161,23 @@
     const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'), F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', s = scontoAttivo(g);
     // sfondo
-    const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#111'); gr.addColorStop(1, '#2a0a0e');
+    const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d5c3f'); gr.addColorStop(0.55, '#0f3d2a'); gr.addColorStop(1, '#0a2a1d');
     x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    // neve (sempre uguale: posizioni da un generatore fisso)
+    let seme = 7; const rnd = () => (seme = (seme * 9301 + 49297) % 233280) / 233280;
+    for (let n = 0; n < 140; n++) { x.globalAlpha = 0.25 + rnd() * 0.6; x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2); x.fill(); }
+    x.globalAlpha = 1;
+    // cornice dorata
+    x.strokeStyle = '#d4af37'; x.lineWidth = 6; rettTondo(x, 30, 30, W - 60, H - 60, 36); x.stroke();
     // testata
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    x.fillStyle = '#bbb'; x.font = '700 34px ' + F;
-    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 130);
-    x.font = '900 116px ' + F;
-    const w1 = x.measureText('BLACK ').width, w2 = x.measureText('FRIDAY').width, x0 = (W - w1 - w2) / 2;
-    x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('BLACK ', x0, 270); x.fillStyle = '#e11d2e'; x.fillText('FRIDAY', x0 + w1, 270);
-    x.textAlign = 'center';
+    x.fillStyle = '#cfe3d6'; x.font = '700 30px ' + F;
+    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 92);
+    x.fillStyle = '#f5d061'; x.font = '800 40px ' + F; x.fillText('🎄 SPECIALE NATALE 🎄', W / 2, 150);
+    x.font = '900 100px ' + F; x.fillStyle = '#fff'; x.fillText('OFFERTE', W / 2, 255);
+    x.font = '900 74px ' + F; x.fillStyle = '#f5d061'; x.fillText('E PROMOZIONI', W / 2, 338);
     // foto
-    const fx = 90, fy = 330, fw = 900, fh = 860;
+    const fx = 90, fy = 380, fw = 900, fh = 820;
     x.fillStyle = '#fff'; rettTondo(x, fx, fy, fw, fh, 40); x.fill();
     const img = await caricaFotoCanvas(g.imgs[0]);
     if (img) {
@@ -1172,20 +1196,20 @@
     righeTesto(x, g.nome, 920, 2).forEach(r => { x.fillText(r, W / 2, y); y += 74; });
     // prezzo
     y += 70;
-    x.font = '900 130px ' + F; x.fillStyle = s ? '#ff3b4a' : '#fff';
+    x.font = '900 130px ' + F; x.fillStyle = s ? '#ff4d5a' : '#fff';
     x.fillText(eur(prezzoFinale(g)), W / 2, y);
     if (s) {
-      y += 80; x.font = '600 60px ' + F; x.fillStyle = '#aaa';
+      y += 80; x.font = '600 60px ' + F; x.fillStyle = '#b9cbbf';
       const v = eur(g.prezzo), vw = x.measureText(v).width; x.fillText(v, W / 2, y);
       x.fillRect(W / 2 - vw / 2 - 6, y - 20, vw + 12, 5);
-      if (g.fino) { y += 64; x.font = '700 40px ' + F; x.fillStyle = '#ffb4ba'; x.fillText('Offerta fino al ' + dataIt(g.fino), W / 2, y); }
+      if (g.fino) { y += 64; x.font = '700 40px ' + F; x.fillStyle = '#f5d061'; x.fillText('Offerta fino al ' + dataIt(g.fino), W / 2, y); }
     }
     // piede: qui va lo sticker Link
-    x.font = '800 44px ' + F; x.fillStyle = '#fff'; x.fillText('👇 Tocca il link per ordinarlo', W / 2, 1775);
-    x.font = '600 34px ' + F; x.fillStyle = '#bbb'; x.fillText('Ritiro gratuito in negozio · ordini su WhatsApp', W / 2, 1845);
+    x.font = '800 44px ' + F; x.fillStyle = '#fff'; x.fillText('🎁 Tocca il link per ordinarlo', W / 2, 1775);
+    x.font = '600 34px ' + F; x.fillStyle = '#cfe3d6'; x.fillText('Ritiro gratuito in negozio · ordini su WhatsApp', W / 2, 1845);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
     if (!blob) throw new Error('immagine non creata');
-    const file = new File([blob], 'blackfriday-' + String(g.key).replace(/[^\w-]/g, '') + '.jpg', { type: 'image/jpeg' });
+    const file = new File([blob], 'natale-' + String(g.key).replace(/[^\w-]/g, '') + '.jpg', { type: 'image/jpeg' });
     return { file, url: URL.createObjectURL(blob) };
   }
   async function apriInstagram(k) {
@@ -1892,6 +1916,14 @@
   }
   function chiudiPagamenti() { $('v-pay').classList.remove('show'); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { chiudiPagamenti(); chiudiBenvenuto(); saltaChi(); } });
+
+  // ===== NEVE NELLA TESTATA (solo tema Natale) =====
+  if (document.body.classList.contains('natale')) {
+    $('neve').innerHTML = Array.from({ length: 28 }, () => {
+      const d = (Math.random() * 3 + 2).toFixed(1);
+      return `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${d}px;height:${d}px;animation-duration:${(Math.random() * 6 + 6).toFixed(1)}s;animation-delay:-${(Math.random() * 12).toFixed(1)}s"></i>`;
+    }).join('');
+  }
 
   // ===== AVVIO =====
   try { CART = JSON.parse(lsGet(CARRELLO_KEY) || '{}') || {}; } catch (e) { CART = {}; }
