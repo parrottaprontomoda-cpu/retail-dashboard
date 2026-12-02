@@ -2192,6 +2192,56 @@
     }
     document.getElementById('inv-collega').addEventListener('click', rettConfigura);
 
+    // ---- colonne delle righe di rettifica (ordine A, B, C... come nel foglio NOTE) ----
+    function letterToNum(L) { let n = 0; String(L || '').toUpperCase().split('').forEach(ch => n = n * 26 + (ch.charCodeAt(0) - 64)); return n; }
+    function rettificaColumns(rows) {
+        // intestazioni del foglio NOTE con una lettera, dalla A fino all'ultima colonna valorizzata
+        const cols = globalCols.filter(h => globalColIds[h]).sort((a, b) => letterToNum(globalColIds[a]) - letterToNum(globalColIds[b]));
+        let last = -1;
+        cols.forEach((h, i) => { if (rows.some(r => r[h] !== '' && r[h] !== undefined && r[h] !== null)) last = i; });
+        return cols.slice(0, last + 1);
+    }
+    function rettificaMatrix(rows) {
+        const cols = rettificaColumns(rows);
+        const out = [];
+        let prev = 0;
+        const letters = [];
+        cols.forEach(h => {
+            const n = letterToNum(globalColIds[h]);
+            for (let k = prev + 1; k < n; k++) letters.push(null); // colonne senza intestazione: vuote
+            letters.push(h); prev = n;
+        });
+        rows.forEach(r => out.push(letters.map(h => (h && r[h] !== undefined && r[h] !== null) ? r[h] : '')));
+        return { letters, out };
+    }
+    document.getElementById('inv-copia').addEventListener('click', async function() {
+        const I = currentInvent;
+        if (!I || !I.rows.length) { alert('Genera prima le righe di rettifica.'); return; }
+        const { out } = rettificaMatrix(I.rows);
+        const tsv = out.map(r => r.map(v => String(v).replace(/[\t\n\r]/g, ' ')).join('\t')).join('\n');
+        try { await navigator.clipboard.writeText(tsv); }
+        catch (e) {
+            const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove();
+        }
+        alert(`Copiate ${out.length} righe. In Elenco Note, foglio NOTE: clicca la cella A della prima riga libera e incolla (Ctrl+V).`);
+    });
+    document.getElementById('inv-excel').addEventListener('click', async function() {
+        const I = currentInvent;
+        if (!I || !I.rows.length) { alert('Genera prima le righe di rettifica.'); return; }
+        const { letters, out } = rettificaMatrix(I.rows);
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet('RETTIFICA');
+        ws.addRow(letters.map(h => h || ''));
+        ws.getRow(1).font = { bold: true };
+        out.forEach(r => ws.addRow(r));
+        const buf = await wb.xlsx.writeBuffer();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = `rettifica_${I.cod}_${I.regId || ''}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove();
+    });
+
     function rettPayload(rows) {
         const cols = rettificaColumns(rows);
         const hEan = headerOfLetter(RETTIFICA_COL_EAN);
