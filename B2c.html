@@ -307,7 +307,7 @@
   <div class="natale-tit natale-sola">🎄 SPECIALE NATALE 🎄</div>
   <h1>OFFERTE <span>E PROMOZIONI</span></h1>
   <p class="sub">Le offerte di Natale da non perdere — ordina qui, ti rispondiamo su WhatsApp</p>
-  <div id="conto"><small>La promozione finisce tra</small><b id="conto-t">--</b></div>
+  <div id="conto"><small id="conto-l">La promozione finisce tra</small><b id="conto-t">--</b></div>
 </header>
 <div id="admin-bar">
   <button onclick="apriCarico()">➕ Carica prodotto</button>
@@ -315,6 +315,7 @@
   <button onclick="apriLinkNegozi()">🔗 Link negozi</button>
   <button id="btn-ord" onclick="apriOrdini()">📦 Ordini</button>
   <button id="btn-stat" onclick="apriStatistiche()">📊 Statistiche</button>
+  <button onclick="apriCountdown()">⏳ Countdown</button>
 </div>
 <div class="info" id="info">🛍️ Ritiro in negozio gratuito · 🚚 Spedizione con pagamento anticipato · 🎟️ Ogni 30 € di spesa un coupon da 5 €<button class="link-pay" onclick="apriPagamenti()">💳 Come pagare</button></div>
 
@@ -547,7 +548,7 @@
   $('neg-bar').addEventListener('click', e => { const x = e.target.closest('button'); if (!x) return; if (x.dataset.altri) { apriBenvenuto(); return; } SOLONEG = x.dataset.m === '1'; disegnaNeg(); filtra(); });
   function applica(d, fresco) {
     PRODOTTI = d.products || [];
-    FINE = d.fineOfferta || '';
+    FINE = COUNT ? COUNT.fine : (d.fineOfferta || '');   // la data impostata da ⏳ Countdown ha la precedenza
     if (d.config) CONFIG = Object.assign(CONFIG, d.config);
     raggruppa();
     risolviNegozio();
@@ -1536,10 +1537,55 @@
   }
 
   // ===== CONTO ALLA ROVESCIA =====
+  // Data e scritta si impostano dal menu admin (⏳ Countdown) e stanno nello script (action=b2ccountdown):
+  // si leggono subito all'apertura, senza aspettare il catalogo. Senza impostazione vale fineOfferta del catalogo.
+  const COUNT_KEY = 'b2c_countdown_v1';
+  let COUNT = null;   // { fine: 'aaaa-mm-gg' oppure '' (spento), titolo }
+  try { const c = JSON.parse(lsGet(COUNT_KEY) || 'null'); if (c && typeof c.fine === 'string') COUNT = c; } catch (e) {}
+  function applicaCountdown(c) {
+    COUNT = c; lsSet(COUNT_KEY, JSON.stringify(c));
+    FINE = c.fine; avviaConto();
+  }
+  function leggiCountdown() {
+    if (COUNT) { FINE = COUNT.fine; avviaConto(); }
+    fetch(API_URL + '?action=b2ccountdown&_=' + Date.now()).then(r => r.json()).then(d => {
+      if (d && d.ok && d.impostato) applicaCountdown({ fine: d.fine || '', titolo: d.titolo || '' });
+    }).catch(() => {});
+  }
+  function apriCountdown() {
+    const c = COUNT || { fine: FINE || '', titolo: '' };
+    const anno = new Date().getFullYear(), d = (m, g, a) => (a || anno) + '-' + m + '-' + g;
+    const rapide = [['Vigilia di Natale', d('12', '24')], ['31 dicembre', d('12', '31')], ['Epifania', d('01', '06', new Date().getMonth() === 0 ? anno : anno + 1)]];
+    $('v-el').classList.add('show');
+    $('el-corpo').innerHTML = `<h2 style="margin:0 40px 8px 0">⏳ Countdown della promozione</h2>
+      <p class="nota" style="margin-top:0">Il conto alla rovescia in testata arriva fino alla mezzanotte del giorno scelto, poi sparisce da solo. Vale per tutti i clienti.</p>
+      <div class="campo"><label for="cd-fine">Finisce il giorno</label><input id="cd-fine" type="date" value="${esc(c.fine)}"></div>
+      <div class="car-scorciatoie">${rapide.map(([t, v]) => `<button type="button" onclick="document.getElementById('cd-fine').value='${v}'">${t}</button>`).join('')}</div>
+      <div class="campo"><label for="cd-tit">Scritta sopra il conto</label><input id="cd-tit" maxlength="60" value="${esc(c.titolo)}" placeholder="La promozione finisce tra"></div>
+      <div class="car-scorciatoie">${['Le offerte di Natale finiscono tra', 'Mancano a Natale', 'Ultimi giorni di offerte: mancano'].map(t => `<button type="button" onclick="document.getElementById('cd-tit').value=this.textContent">${t}</button>`).join('')}</div>
+      <div class="errore" id="cd-err"></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn sec" id="cd-off" onclick="salvaCountdown(true)">Togli countdown</button><button class="btn" id="cd-ok" onclick="salvaCountdown(false)">💾 Salva</button></div>`;
+  }
+  async function salvaCountdown(spegni) {
+    const fine = spegni ? '' : $('cd-fine').value, titolo = spegni ? '' : $('cd-tit').value.trim();
+    if (!spegni && !fine) { $('cd-err').textContent = 'Scegli il giorno di fine.'; return; }
+    if (!spegni && fine < oggiISO()) { $('cd-err').textContent = 'La data è già passata.'; return; }
+    const b = $(spegni ? 'cd-off' : 'cd-ok'); b.disabled = true; const t0 = b.textContent; b.textContent = 'Salvo…';
+    try {
+      const j = await postAdmin({ action: 'b2cSalvaCountdown', fine, titolo });
+      if (!j.ok) throw new Error(/sconosciut|non valid|Risposta non valida/i.test(j.error || '') ? 'Lo script non conosce ancora il countdown: aggiungi B2cCountdown.gs e pubblica una Nuova versione.' : (j.error || 'Salvataggio non riuscito'));
+      applicaCountdown({ fine, titolo });
+      $('v-el').classList.remove('show');
+      avviso(spegni ? '⏳ Countdown tolto' : '✅ Countdown fino al ' + dataIt(fine));
+    } catch (e) { $('cd-err').textContent = e.message === 'Failed to fetch' ? 'Server non raggiungibile.' : e.message; }
+    finally { b.disabled = false; b.textContent = t0; }
+  }
+
   let contoT = null;
   function avviaConto() {
     clearInterval(contoT);
     if (!FINE) { $('conto').classList.remove('show'); return; }
+    $('conto-l').textContent = (COUNT && COUNT.titolo) || 'La promozione finisce tra';
     const fine = new Date(FINE + 'T23:59:59').getTime();
     const tick = () => {
       const r = fine - Date.now();
@@ -2050,6 +2096,7 @@
   // ===== AVVIO =====
   try { CART = JSON.parse(lsGet(CARRELLO_KEY) || '{}') || {}; } catch (e) { CART = {}; }
   traccia('visita', '');
+  leggiCountdown();
   carica();
   // all'avvio compare il benvenuto con i punti vendita (in applica, appena si conoscono i negozi); i modi di pagamento restano su "💳 Come pagare"
 </script>
