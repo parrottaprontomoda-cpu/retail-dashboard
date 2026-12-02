@@ -1987,7 +1987,9 @@
     function buildCorrectionRow(tpl, I, v, diff, regId, dataStr, risorsa) {
         const row = {};
         globalCols.forEach(h => row[h] = '');
-        const setL = (L, val) => { const h = headerOfLetter(L); if (h && Object.prototype.hasOwnProperty.call(row, h)) row[h] = val; };
+        // _L: valori per LETTERA di colonna (sicuri anche se due colonne del foglio hanno la stessa intestazione)
+        Object.defineProperty(row, '_L', { value: {}, enumerable: false, writable: true });
+        const setL = (L, val) => { if (!L) return; row._L[L] = val; const h = headerOfLetter(L); if (h && Object.prototype.hasOwnProperty.call(row, h)) row[h] = val; };
         if (tpl) RETTIFICA_COLONNE_DA_COPIARE.forEach(L => { const h = headerOfLetter(L); if (h) setL(L, (tpl._raw && tpl._raw[h] !== undefined && tpl._raw[h] !== '') ? tpl._raw[h] : (tpl[h] ?? '')); });
         let unit = v.unit || I.unitAny || 0;
         if (!unit) unit = v.costo || 0;    // ultima riserva: costo LISN di BIGDATA
@@ -2067,6 +2069,8 @@
             row._nriga = `${RETTIFICA_PREFISSO_NRIGA}${out.length - i}: ${RETTIFICA_SCATOLE}`;
             if (hA) row[hA] = row._nriga;
             if (hO) row[hO] = importo;
+            row._L[RETTIFICA_COL_NRIGA] = row._nriga;
+            row._L[RETTIFICA_COL_VALORE] = importo;
             preview[i].nriga = row._nriga;
         });
         I.rows = out; I.regId = regId; I.uid = regId + '-' + now.getTime();
@@ -2201,17 +2205,22 @@
         cols.forEach((h, i) => { if (rows.some(r => r[h] !== '' && r[h] !== undefined && r[h] !== null)) last = i; });
         return cols.slice(0, last + 1);
     }
+    function numToLetter(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+    // valore di una riga per lettera: prima quello scritto per lettera, poi quello per intestazione
+    function rettValore(r, L) {
+        if (r._L && r._L[L] !== undefined && r._L[L] !== null) return r._L[L];
+        const h = headerOfLetter(L);
+        return (h && r[h] !== undefined && r[h] !== null) ? r[h] : '';
+    }
     function rettificaMatrix(rows) {
-        const cols = rettificaColumns(rows);
-        const out = [];
-        let prev = 0;
-        const letters = [];
-        cols.forEach(h => {
-            const n = letterToNum(globalColIds[h]);
-            for (let k = prev + 1; k < n; k++) letters.push(null); // colonne senza intestazione: vuote
-            letters.push(h); prev = n;
+        let max = 0;
+        rows.forEach(r => {
+            Object.keys(r._L || {}).forEach(L => { if (r._L[L] !== '' && r._L[L] !== undefined) max = Math.max(max, letterToNum(L)); });
+            globalCols.forEach(h => { const L = globalColIds[h]; if (L && r[h] !== '' && r[h] !== undefined && r[h] !== null) max = Math.max(max, letterToNum(L)); });
         });
-        rows.forEach(r => out.push(letters.map(h => (h && r[h] !== undefined && r[h] !== null) ? r[h] : '')));
+        const letters = [];
+        for (let i = 1; i <= max; i++) letters.push(numToLetter(i));
+        const out = rows.map(r => letters.map(L => rettValore(r, L)));
         return { letters, out };
     }
     document.getElementById('inv-copia').addEventListener('click', async function() {
@@ -2232,7 +2241,7 @@
         const { letters, out } = rettificaMatrix(I.rows);
         const wb = new ExcelJS.Workbook();
         const ws = wb.addWorksheet('RETTIFICA');
-        ws.addRow(letters.map(h => h || ''));
+        ws.addRow(letters.map(L => (headerOfLetter(L) || L)));
         ws.getRow(1).font = { bold: true };
         out.forEach(r => ws.addRow(r));
         const buf = await wb.xlsx.writeBuffer();
@@ -2243,7 +2252,6 @@
     });
 
     function rettPayload(rows) {
-        const cols = rettificaColumns(rows);
         const hEan = headerOfLetter(RETTIFICA_COL_EAN);
         const eanNum = globalColTypes[hEan] === 'number';
         const textCols = (!eanNum && hEan) ? [RETTIFICA_COL_EAN] : [];
@@ -2255,12 +2263,14 @@
             if (/date/.test(globalColTypes[hd] || '')) { if (!dateCols.includes(L)) dateCols.push(L); }
             else if (!textCols.includes(L)) textCols.push(L);
         });
+        const { letters } = rettificaMatrix(rows);
         const out = rows.map(r => {
             const o = {};
-            cols.forEach(h => {
-                const v = r[h], L = globalColIds[h];
-                if (!L || v === '' || v === undefined || v === null) return;
-                o[L] = (h === hEan && eanNum && /^\d+$/.test(String(v))) ? Number(v) : v;
+            letters.forEach(L => {
+                let v = rettValore(r, L);
+                if (v === '' || v === undefined || v === null) return;
+                if (L === RETTIFICA_COL_EAN && eanNum && /^\d+$/.test(String(v))) v = Number(v);
+                o[L] = v;
             });
             return o;
         });
