@@ -373,6 +373,7 @@
       <h2 style="margin:0 40px 10px 0">📸 Condividi su Instagram</h2>
       <img id="ig-prev" class="ig-prev" alt="Anteprima della storia">
       <div class="nota" id="ig-stato" style="text-align:center"></div>
+      <label class="spunta" style="justify-content:center;margin-top:12px;font-weight:700"><input type="checkbox" id="ig-prezzo" checked onchange="lsSet('b2c_ig_prezzo', this.checked ? '1' : '0'); if (IG_K) apriInstagram(IG_K)"> Mostra il prezzo nell'immagine</label>
       <ol class="ig-passi">
         <li>Tocca <b>Condividi</b> e scegli <b>Instagram → Storia</b> (o Post).</li>
         <li>Il link del prodotto viene copiato da solo: nella storia aggiungi lo sticker <b>🔗 Link</b> e incollalo.</li>
@@ -1140,7 +1141,8 @@
   // si condivide con il menu del telefono (scegliendo Instagram) e il link va nello sticker "Link" della storia.
   const STORIE = {};
   let IG_K = null;
-  const chiaveIg = g => g.key + '|' + prezzoFinale(g) + '|' + (NEG || '');
+  const igPrezzo = () => { const c = $('ig-prezzo'); return !c || c.checked; };
+  const chiaveIg = g => g.key + '|' + prezzoFinale(g) + '|' + (NEG || '') + '|' + (igPrezzo() ? 'p' : 'np');
   async function caricaFotoCanvas(url) {
     if (!url) return null;
     try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); if (!/^image\//.test(b.type)) throw 0; return await createImageBitmap(b); } catch (e) {}
@@ -1157,9 +1159,10 @@
     if (out.length > nMax) { out.length = nMax; out[nMax - 1] = out[nMax - 1].replace(/\s+\S*$/, '') + '…'; }
     return out;
   }
-  async function creaStoria(g) {
-    // Formato storia 1080x1920. La foto occupa l'80% dell'immagine (1040x1595);
-    // nome e prezzo stanno in un riquadro sopra la foto, in basso a sinistra.
+  async function creaStoria(g, conPrezzo) {
+    // Formato storia 1080x1920. La foto occupa l'80% dell'immagine (1040x1595).
+    // La fascia in alto resta libera: lì Instagram mette foto e nome del profilo.
+    // Scritte "Offerte e promozioni" in alto a destra sulla foto; nome (e prezzo) in basso a sinistra.
     const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'), F = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', s = scontoAttivo(g);
     // sfondo verde con neve
@@ -1168,11 +1171,7 @@
     let seme = 7; const rnd = () => (seme = (seme * 9301 + 49297) % 233280) / 233280;
     for (let n = 0; n < 120; n++) { x.globalAlpha = 0.25 + rnd() * 0.6; x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd() * W, rnd() * H, 2 + rnd() * 5, 0, Math.PI * 2); x.fill(); }
     x.globalAlpha = 1;
-    // testata compatta
-    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    x.fillStyle = '#cfe3d6'; x.font = '700 26px ' + F;
-    x.fillText((NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), W / 2, 52);
-    x.fillStyle = '#f5d061'; x.font = '900 50px ' + F; x.fillText('🎄 OFFERTE E PROMOZIONI 🎄', W / 2, 118);
+    x.textBaseline = 'alphabetic';
     // foto: 80% dell'immagine
     const fx = 20, fy = 150, fw = 1040, fh = 1595;
     x.save(); rettTondo(x, fx, fy, fw, fh, 34); x.fillStyle = '#fff'; x.fill(); x.clip();
@@ -1180,37 +1179,51 @@
     if (img) {
       const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight, k = Math.min((fw - 20) / iw, (fh - 20) / ih);
       x.drawImage(img, fx + (fw - iw * k) / 2, fy + (fh - ih * k) / 2, iw * k, ih * k);
-    } else { x.fillStyle = '#999'; x.font = '600 80px ' + F; x.fillText('📷', W / 2, fy + fh / 2); }
+    } else { x.textAlign = 'center'; x.fillStyle = '#999'; x.font = '600 80px ' + F; x.fillText('📷', W / 2, fy + fh / 2); }
     x.restore();
     x.strokeStyle = '#d4af37'; x.lineWidth = 5; rettTondo(x, fx, fy, fw, fh, 34); x.stroke();
+    // in alto a destra: "Offerte e promozioni" + negozio
+    x.textAlign = 'right';
+    x.font = '900 40px ' + F; const t1 = '🎄 OFFERTE E PROMOZIONI', w1 = x.measureText(t1).width;
+    x.font = '700 24px ' + F; const t2 = (NEG || 'Peplo · Caramello · Parrotta Point').toUpperCase(), w2 = x.measureText(t2).width;
+    const tw = Math.max(w1, w2) + 52, tx = fx + fw - 26 - tw, ty = fy + 26;
+    x.fillStyle = 'rgba(10,42,29,.95)'; rettTondo(x, tx, ty, tw, 118, 24); x.fill();
+    x.strokeStyle = '#d4af37'; x.lineWidth = 3; rettTondo(x, tx, ty, tw, 118, 24); x.stroke();
+    x.fillStyle = '#f5d061'; x.font = '900 40px ' + F; x.fillText(t1, tx + tw - 26, ty + 58);
+    x.fillStyle = '#cfe3d6'; x.font = '700 24px ' + F; x.fillText(t2, tx + tw - 26, ty + 96);
     // sconto in alto a sinistra, con la data di fine sotto
+    x.textAlign = 'center';
     if (s) {
       const t = '-' + (Number.isInteger(s) ? s : s.toFixed(1)) + '%';
-      x.font = '900 84px ' + F; const tw = x.measureText(t).width + 60;
-      x.fillStyle = '#e11d2e'; rettTondo(x, fx + 26, fy + 26, tw, 118, 24); x.fill();
-      x.fillStyle = '#fff'; x.fillText(t, fx + 26 + tw / 2, fy + 114);
+      x.font = '900 84px ' + F; const bw = x.measureText(t).width + 60;
+      x.fillStyle = '#e11d2e'; rettTondo(x, fx + 26, fy + 26, bw, 118, 24); x.fill();
+      x.fillStyle = '#fff'; x.fillText(t, fx + 26 + bw / 2, fy + 114);
       if (g.fino) {
         x.font = '800 30px ' + F; const ft = 'fino al ' + dataIt(g.fino).slice(0, 5), fw2 = x.measureText(ft).width + 36;
         x.fillStyle = 'rgba(10,42,29,.9)'; rettTondo(x, fx + 26, fy + 156, fw2, 52, 16); x.fill();
         x.fillStyle = '#f5d061'; x.fillText(ft, fx + 26 + fw2 / 2, fy + 193);
       }
     }
-    // riquadro nome + prezzo in basso a sinistra sulla foto
+    // riquadro in basso a sinistra: nome + prezzo (oppure invito a scoprirlo)
     x.textAlign = 'left';
     x.font = '800 36px ' + F; const nomi = righeTesto(x, g.nome, 560, 2);
-    const ch = 50 + nomi.length * 44 + 100, cx = fx + 24, cy = fy + fh - 24 - ch;
+    const ch = 50 + nomi.length * 44 + (conPrezzo ? 100 : 66), cx = fx + 24, cy = fy + fh - 24 - ch;
     x.font = '900 78px ' + F; const pw = x.measureText(eur(prezzoFinale(g))).width;
-    x.font = '700 38px ' + F; const vw = s ? x.measureText(eur(g.prezzo)).width + 24 : 0;
-    const cw = Math.max(600, Math.min(fw - 48, pw + vw + 64));
+    x.font = '700 38px ' + F; const vw = conPrezzo && s ? x.measureText(eur(g.prezzo)).width + 24 : 0;
+    const cw = conPrezzo ? Math.max(600, Math.min(fw - 48, pw + vw + 64)) : 600;
     x.fillStyle = 'rgba(10,42,29,.95)'; rettTondo(x, cx, cy, cw, ch, 26); x.fill();
     x.strokeStyle = '#d4af37'; x.lineWidth = 3; rettTondo(x, cx, cy, cw, ch, 26); x.stroke();
     x.fillStyle = '#fff'; x.font = '800 36px ' + F;
     nomi.forEach((r, i) => x.fillText(r, cx + 32, cy + 56 + i * 44));
     const py = cy + ch - 34;
-    x.font = '900 78px ' + F; x.fillStyle = s ? '#ff5a66' : '#fff'; x.fillText(eur(prezzoFinale(g)), cx + 32, py);
-    if (s) {
-      const ox = cx + 32 + pw + 24; x.font = '700 38px ' + F; x.fillStyle = '#b9cbbf'; x.fillText(eur(g.prezzo), ox, py - 6);
-      x.fillRect(ox - 4, py - 20, vw - 16, 4);
+    if (conPrezzo) {
+      x.font = '900 78px ' + F; x.fillStyle = s ? '#ff5a66' : '#fff'; x.fillText(eur(prezzoFinale(g)), cx + 32, py);
+      if (s) {
+        const ox = cx + 32 + pw + 24; x.font = '700 38px ' + F; x.fillStyle = '#b9cbbf'; x.fillText(eur(g.prezzo), ox, py - 6);
+        x.fillRect(ox - 4, py - 20, vw - 16, 4);
+      }
+    } else {
+      x.font = '800 38px ' + F; x.fillStyle = '#f5d061'; x.fillText('🎁 Scopri il prezzo nel link', cx + 32, py + 4);
     }
     // piede (qui di solito va lo sticker Link)
     x.textAlign = 'center';
@@ -1230,7 +1243,7 @@
     traccia('instagram-apri', g.nome);
     const ck = chiaveIg(g);
     try {
-      const st = STORIE[ck] || (STORIE[ck] = await creaStoria(g));
+      const st = STORIE[ck] || (STORIE[ck] = await creaStoria(g, igPrezzo()));
       if (IG_K !== k) return;
       $('ig-prev').src = st.url;
       let puo = false; try { puo = !!(navigator.canShare && navigator.canShare({ files: [st.file] })); } catch (e) {}
@@ -1238,6 +1251,7 @@
       $('ig-stato').textContent = puo ? '' : 'Da computer: salva l\'immagine e caricala dal telefono su Instagram.';
     } catch (e) { delete STORIE[ck]; $('ig-stato').textContent = 'Non riesco a preparare l\'immagine. Riprova.'; }
   }
+  if (lsGet('b2c_ig_prezzo') === '0') $('ig-prezzo').checked = false;   // ricorda la scelta su questo telefono
   function chiudiInstagram() { $('v-ig').classList.remove('show'); IG_K = null; }
   const storiaAperta = () => { const g = GRUPPI.find(x => x.key === IG_K); return g ? { g, st: STORIE[chiaveIg(g)] } : {}; };
   function copiaTesto(t) { try { if (navigator.clipboard) return navigator.clipboard.writeText(t).then(() => true, () => false); } catch (e) {} return Promise.resolve(false); }
