@@ -1179,13 +1179,29 @@
     q.set('fonte', fonte || 'passaparola');   // 'instagram' per i link messi nelle storie
     return location.origin + location.pathname + '?' + q.toString();   // mai il codice amministratore
   }
+  // nome e descrizione da usare nelle condivisioni: se il nome è solo un codice (es. 2831000012) si usa la descrizione
+  function testiProdotto(g) {
+    const nome = String(g.nome || '').trim(), descr = String(g.descrPulita || '').replace(/\s+/g, ' ').trim();
+    const codice = !nome || nome.toUpperCase() === String(g.key).toUpperCase() || /^[\d\s.\-\/]+$/.test(nome);
+    let titolo = codice && descr ? '' : nome, resto = descr;
+    if (!titolo) {   // nome = codice: la prima frase della descrizione (o fino alla prima virgola) fa da titolo
+      const m = /^(.{8,80}?[.!?])(\s|$)/.exec(descr) || /^(.{8,60}?),\s/.exec(descr);
+      if (m) { titolo = m[1].replace(/[.,]$/, ''); resto = descr.slice(m[0].length).trim(); resto = resto.charAt(0).toUpperCase() + resto.slice(1); }
+    }
+    return { titolo, descr: resto, nota: String(g.notaPulita || '').trim() };
+  }
+  const taglia = (t, n) => t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t;
   function testoCondivisione(g) {
-    const s = scontoAttivo(g);
+    const s = scontoAttivo(g), T = testiProdotto(g);
     const prezzo = s ? `a soli ${eur(prezzoFinale(g))} invece di ${eur(g.prezzo)} (-${Number.isInteger(s) ? s : s.toFixed(1)}%)` : `a ${eur(g.prezzo)}`;
-    return `🎄 Guarda che offerta di Natale ho trovato!\n*${g.nome}* ${prezzo} 🔥\n` +
+    const titolo = T.titolo || taglia(T.descr, 70), resto = T.titolo ? T.descr : (T.descr.length > 70 ? T.descr : '');
+    const descr = resto ? taglia(resto, 280) + '\n' : '';
+    return `🎄 Guarda che offerta di Natale ho trovato!\n*${titolo}* ${prezzo} 🔥\n` + descr +
+      (T.nota ? '📌 ' + taglia(T.nota, 160) + '\n' : '') +
       (g.esaurito ? '' : '⏳ Pezzi limitati, corri a vederlo!\n') +
       `👉 ${linkProdotto(g)}\n\nNel link trovi anche tutto il catalogo delle offerte 🛍️`;
   }
+
   // la foto viene preparata quando si apre la scheda, così al tocco la condivisione parte subito
   const FOTO_SHARE = {};
   function preparaFoto(g) {
@@ -1282,17 +1298,22 @@
         x.fillStyle = '#f5d061'; x.fillText(ft, fx + 26 + fw2 / 2, fy + 193);
       }
     }
-    // riquadro in basso a sinistra: nome + prezzo (oppure invito a scoprirlo)
+    // riquadro in basso a sinistra: nome, descrizione e prezzo (oppure invito a scoprirlo)
     x.textAlign = 'left';
-    x.font = '800 36px ' + F; const nomi = righeTesto(x, g.nome, 560, 2);
-    const ch = 50 + nomi.length * 44 + (conPrezzo ? 100 : 66), cx = fx + 24, cy = fy + fh - 24 - ch;
+    const T = testiProdotto(g), largo = 640;
+    x.font = '800 36px ' + F; const nomi = T.titolo ? righeTesto(x, T.titolo, largo, 2) : [];
+    x.font = '500 30px ' + F; const descr = T.descr ? righeTesto(x, T.descr, largo, nomi.length ? 3 : 4) : [];
+    if (!nomi.length && !descr.length) { x.font = '800 36px ' + F; nomi.push(String(g.nome || g.key)); }
+    const ch = 26 + nomi.length * 44 + descr.length * 38 + (descr.length ? 12 : 0) + (conPrezzo ? 104 : 70), cx = fx + 24, cy = fy + fh - 24 - ch;
     x.font = '900 78px ' + F; const pw = x.measureText(eur(prezzoFinale(g))).width;
     x.font = '700 38px ' + F; const vw = conPrezzo && s ? x.measureText(eur(g.prezzo)).width + 24 : 0;
-    const cw = conPrezzo ? Math.max(600, Math.min(fw - 48, pw + vw + 64)) : 600;
+    const cw = Math.min(fw - 48, Math.max(largo + 64, conPrezzo ? pw + vw + 64 : 0));
     x.fillStyle = 'rgba(10,42,29,.95)'; rettTondo(x, cx, cy, cw, ch, 26); x.fill();
     x.strokeStyle = '#d4af37'; x.lineWidth = 3; rettTondo(x, cx, cy, cw, ch, 26); x.stroke();
+    let ry = cy + 56;
     x.fillStyle = '#fff'; x.font = '800 36px ' + F;
-    nomi.forEach((r, i) => x.fillText(r, cx + 32, cy + 56 + i * 44));
+    nomi.forEach(r => { x.fillText(r, cx + 32, ry); ry += 44; });
+    if (descr.length) { ry += nomi.length ? 0 : -6; x.fillStyle = '#dbe8df'; x.font = '500 30px ' + F; descr.forEach(r => { x.fillText(r, cx + 32, ry); ry += 38; }); }
     const py = cy + ch - 34;
     if (conPrezzo) {
       x.font = '900 78px ' + F; x.fillStyle = s ? '#ff5a66' : '#fff'; x.fillText(eur(prezzoFinale(g)), cx + 32, py);
