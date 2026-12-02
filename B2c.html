@@ -210,8 +210,28 @@
   .ig-passi { font-size: 13.5px; line-height: 1.45; margin: 12px 0 0; padding-left: 20px; }
   .ig-az { display: grid; gap: 8px; margin-top: 12px; }
   .ig-az .btn-share { margin: 0; }
-  #stato { text-align: center; padding: 40px 16px; color: var(--mute); }
-  .ld { max-width: 420px; margin: 0 auto; }
+  #stato { position: relative; overflow: hidden; text-align: center; padding: 16px 12px 16px; color: var(--mute); min-height: 60vh; min-height: 60svh; display: flex; align-items: flex-end; justify-content: center; }
+  .ld { position: relative; z-index: 2; max-width: 440px; width: 100%; margin: 0 auto; border-radius: 18px; padding: 14px 16px 12px; }
+  #stato.foto .ld-t { font-size: 15px; margin-bottom: 10px; } #stato.foto .ld-s { margin: 8px 0 10px; }
+  /* slide di foto dei prodotti dietro le scritte durante il primo caricamento */
+  .ld-sfondo { position: absolute; inset: 0; background: #111; opacity: 0; transition: opacity .8s; }
+  .ld-sfondo.on { opacity: 1; }
+  .ld-sfondo .sl { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+  .ld-sfondo .sl.on { opacity: 1; }
+  .ld-sfondo .sf { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) brightness(.75); }
+  .ld-sfondo .pr { position: absolute; left: 0; right: 0; top: 3%; height: 52%; width: 100%; object-fit: contain; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+  .ld-sfondo .sl.on .pr { animation: zoomlento 5s ease-out forwards; }
+  .ld-sfondo .cap { position: absolute; left: 50%; top: calc(3% + 52% + 8px); transform: translateX(-50%); max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(15,20,18,.7); color: #f5d061; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; }
+  .ld-sfondo .cap b { color: #fff; }
+  @keyframes zoomlento { from { transform: scale(1); } to { transform: scale(1.07); } }
+  @media (prefers-reduced-motion: reduce) { .ld-sfondo .sl.on .pr { animation: none; } }
+  .ld-velo { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .8s; background: linear-gradient(to bottom, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%); }
+  #stato.foto .ld-velo { opacity: 1; }
+  /* con le foto le scritte diventano chiare su vetro scuro */
+  #stato.foto .ld { background: rgba(15,20,18,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+  #stato.foto .ld-t, #stato.foto .ld-f { color: #fff !important; }
+  #stato.foto .ld-s { color: #ddd; } #stato.foto .ld-s b { color: #f5d061; }
+  #stato.foto .ld-bar { background: rgba(255,255,255,.25); }
   .ld-t { font-size: 17px; font-weight: 800; color: var(--ink, #111); margin-bottom: 14px; }
   .ld-bar { height: 8px; background: #e5e5e5; border-radius: 6px; overflow: hidden; }
   .ld-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .3s linear; }
@@ -316,7 +336,7 @@
 <div id="per-te"></div>
 <div id="conta"></div>
 
-<div id="stato"><div class="ld">
+<div id="stato"><div class="ld-sfondo" id="ld-sfondo" aria-hidden="true"><div class="sl"><div class="sf"></div><img class="pr" alt=""><div class="cap"></div></div><div class="sl"><div class="sf"></div><img class="pr" alt=""><div class="cap"></div></div></div><div class="ld-velo"></div><div class="ld">
   <div class="ld-t">Stiamo preparando le offerte per te</div>
   <div class="ld-bar"><i id="ld-bar"></i></div>
   <div class="ld-s" id="ld-s">Un attimo di pazienza…</div>
@@ -536,6 +556,7 @@
     disegnaChips(); filtra(); aggiornaBarra();
     $('stato').style.display = 'none';
     avviaConto();
+    if (fresco) salvaAnteprimeLocali();
     apriCondiviso(fresco);
     if (!BENV_FATTO && !ADMIN && !P_PARAM) {
       BENV_FATTO = true;
@@ -580,6 +601,62 @@
   });
   // ===== ATTESA DEL PRIMO CARICAMENTO: conto alla rovescia, barra e frasi (la durata è quella dell'ultima volta) =====
   let ATT = null;
+  // ===== FOTO DEI PRODOTTI DIETRO L'ATTESA =====
+  // Le foto arrivano da una richiesta veloce (action=b2canteprime) che non aspetta il catalogo;
+  // chi è già passato le ha anche salvate sul telefono. Si usano in formato ridotto (300 px).
+  const ANTEPRIME_KEY = 'b2c_anteprime_v1';
+  const ANTEPRIME_FISSE = [];   // facoltativo: indirizzi di foto da mostrare se lo script non risponde
+  function miniatura(u, w) {
+    u = String(u || '').trim(); w = w || 300;
+    let m = /^https:\/\/lh3\.googleusercontent\.com\/([^?#]+?)(=[\w-]+)?$/.exec(u);
+    if (m) return 'https://lh3.googleusercontent.com/' + m[1] + '=w' + w;
+    m = /drive\.google\.com\/(?:file\/d\/|uc\?(?:[^#]*&)?id=|open\?id=|thumbnail\?id=)([\w-]{20,})/.exec(u);
+    if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w' + w;
+    return u;
+  }
+  let MOSAICO = null;
+  // slide: una foto alla volta a tutto sfondo, dalla più recente (ultimi arrivati), con dissolvenza
+  // urls = elenco di indirizzi oppure di { u: indirizzo, n: nome del prodotto }, già in ordine dal più nuovo
+  function avviaMosaico(urls) {
+    const box = $('ld-sfondo');
+    if (!box || MOSAICO || !urls || urls.length < 2) return;
+    const visti = new Set(), lista = [];
+    urls.forEach(x => { const o = typeof x === 'string' ? { u: x, n: '' } : (x || {}); const u = miniatura(o.u, 600); if (u && !visti.has(u)) { visti.add(u); lista.push({ u, n: String(o.n || '') }); } });
+    lista.length = Math.min(lista.length, 30);
+    const slide = [...box.querySelectorAll('.sl')], ok = new Array(lista.length).fill(false);
+    let k = 0, pos = -1, partita = false;
+    const mostra = o => {
+      const sl = slide[k % 2]; k++;
+      sl.querySelector('.sf').style.backgroundImage = 'url("' + o.u.replace(/"/g, '%22') + '")';
+      sl.querySelector('.pr').src = o.u;
+      sl.querySelector('.cap').innerHTML = '🆕 Appena arrivato' + (o.n ? ' · <b>' + esc(o.n) + '</b>' : '');
+      sl.classList.remove('on'); void sl.offsetWidth;   // fa ripartire lo zoom
+      sl.classList.add('on'); slide[k % 2].classList.remove('on');
+    };
+    const prossima = () => {   // la successiva già scaricata, in ordine dal più nuovo, poi si ricomincia
+      for (let t = 1; t <= lista.length; t++) { const j = (pos + t) % lista.length; if (ok[j]) { pos = j; return lista[j]; } }
+      return null;
+    };
+    lista.forEach((o, j) => { const im = new Image(); im.onload = () => {
+      ok[j] = true;
+      if (!partita) { partita = true; mostra(prossima()); box.classList.add('on'); $('stato').classList.add('foto'); }
+    }; im.src = o.u; });
+    MOSAICO = setInterval(() => { if (ok.filter(Boolean).length < 2) return; const o = prossima(); if (o) mostra(o); }, 3500);
+  }
+  function fermaMosaico() { clearInterval(MOSAICO); MOSAICO = null; }
+  function caricaAnteprime() {
+    let a = null; try { a = JSON.parse(lsGet(ANTEPRIME_KEY) || 'null'); } catch (e) {}
+    if (a && a.length) avviaMosaico(a); else if (ANTEPRIME_FISSE.length) avviaMosaico(ANTEPRIME_FISSE);
+    fetch(API_URL + '?action=b2canteprime').then(r => r.json()).then(d => {
+      if (d && d.ok && d.foto && d.foto.length) { lsSet(ANTEPRIME_KEY, JSON.stringify(d.foto)); avviaMosaico(d.foto); }
+    }).catch(() => {});
+  }
+  function salvaAnteprimeLocali() {   // a catalogo caricato tengo da parte le foto degli ultimi arrivati per la prossima attesa
+    const u = GRUPPI.filter(g => !g.esaurito && g.imgs[0]).sort((a, b) => (a.dataISO < b.dataISO ? 1 : a.dataISO > b.dataISO ? -1 : b.pos - a.pos))
+      .slice(0, 30).map(g => ({ u: g.imgs[0], n: g.nome }));
+    if (u.length >= 2) lsSet(ANTEPRIME_KEY, JSON.stringify(u));
+  }
+
   function avviaAttesa() {
     if (ATT) return;
     const t0 = Date.now();
@@ -604,10 +681,11 @@
         $('ld-s').innerHTML = resto > 0 ? 'Pronto tra circa <b>' + resto + '</b> secondi' : 'Ci siamo quasi… ancora un momento';
       }, 250),
       b: setInterval(() => { f.classList.add('fuori'); setTimeout(() => { i = (i + 1) % frasi.length; f.innerHTML = frasi[i]; f.classList.remove('fuori'); }, 250); }, 4000) };
+    caricaAnteprime();
   }
   function fermaAttesa(ok) {
     if (!ATT) return;
-    clearInterval(ATT.a); clearInterval(ATT.b);
+    clearInterval(ATT.a); clearInterval(ATT.b); fermaMosaico();
     if (ok) lsSet('b2c_tload', String(Math.round((Date.now() - ATT.t0) / 1000)));
     ATT = null;
   }
