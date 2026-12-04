@@ -506,6 +506,14 @@
 <div id="share-overlay" class="share-overlay" onclick="closeShareDialog()">
   <div class="share-box" onclick="event.stopPropagation()">
     <strong id="share-title"></strong>
+    <div id="share-foto" hidden style="margin:10px 0;text-align:center">
+      <img id="share-foto-img" alt="" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid #eee">
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+        <button id="share-foto-btn" onclick="condividiFoto()" style="background:#25d366;color:#fff;border:none;border-radius:18px;padding:8px 14px;font-weight:700;cursor:pointer">📷 Condividi foto + link</button>
+        <button onclick="scaricaFoto()" style="background:#fff;border:1px solid #ccc;border-radius:18px;padding:8px 14px;font-weight:700;cursor:pointer">⬇️ Scarica foto</button>
+      </div>
+      <div id="share-foto-msg" style="font-size:12px;color:#777;margin-top:4px"></div>
+    </div>
     <input id="share-link" type="text" readonly onclick="this.select()">
     <div class="share-actions">
       <button onclick="copyShareLink()">📋 Copia link</button>
@@ -1808,6 +1816,58 @@
     const link = baseUrl + '?prodotto=' + encodeURIComponent(String(k)) + '&condiviso=1';
     const nome = g ? g.nome + (g.codiceProdotto ? ' (Cod. ' + g.codiceProdotto + ')' : '') : String(k);
     openShareDialog(link, nome, 'Guarda questo articolo nel nostro catalogo: ' + nome);
+    const img = g ? ((g.immagini && g.immagini[0]) || g.immagine) : '';
+    if (img) preparaFoto(String(k), img, nome);
+  }
+
+  // ===== FOTO DEL PRODOTTO DA CONDIVIDERE =====
+  // La foto viene scaricata appena si apre la finestra, così il tocco su "Condividi foto + link" la manda subito
+  // (WhatsApp, Telegram, email... con la foto allegata e il link nel testo). Se il browser non riesce a scaricarla
+  // direttamente, la chiede allo script (azione fotoprodotto, solo ADMIN).
+  let SHARE_FILE = null, SHARE_FOTO_URL = '', SHARE_FOTO_K = '';
+  function nascondiFoto() {
+    SHARE_FILE = null; SHARE_FOTO_K = '';
+    if (SHARE_FOTO_URL) { try { URL.revokeObjectURL(SHARE_FOTO_URL); } catch (e) {} SHARE_FOTO_URL = ''; }
+    document.getElementById('share-foto').hidden = true;
+  }
+  async function preparaFoto(k, img, nome) {
+    SHARE_FOTO_K = k;
+    const box = document.getElementById('share-foto'), msg = document.getElementById('share-foto-msg'), btn = document.getElementById('share-foto-btn');
+    box.hidden = false;
+    document.getElementById('share-foto-img').src = img;
+    msg.textContent = '⏳ Preparo la foto…';
+    btn.disabled = true;
+    let blob = null;
+    try {
+      const r = await fetch(img, { mode: 'cors' });
+      if (r.ok) { const b = await r.blob(); if (/^image\//.test(b.type)) blob = b; }
+    } catch (e) {}
+    if (!blob) {
+      try {
+        const j = await (await fetch(API_URL + '?action=fotoprodotto&cli=' + encodeURIComponent(CLIENT_CODE) + '&cod=' + encodeURIComponent(k))).json();
+        if (j && j.dataUrl) blob = await (await fetch(j.dataUrl)).blob();
+      } catch (e) {}
+    }
+    if (SHARE_FOTO_K !== k) return;   // nel frattempo si è aperta un'altra condivisione
+    if (!blob) { msg.textContent = 'Foto non disponibile: condividi solo il link.'; return; }
+    const est = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    const nomeFile = String(nome).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'prodotto';
+    SHARE_FILE = new File([blob], nomeFile + '.' + est, { type: blob.type });
+    SHARE_FOTO_URL = URL.createObjectURL(blob);
+    const puo = !!(navigator.canShare && navigator.canShare({ files: [SHARE_FILE] }));
+    btn.disabled = !puo;
+    btn.style.display = puo ? '' : 'none';
+    msg.textContent = puo ? '' : 'Da questo computer non si può allegare la foto direttamente: scaricala e allegala in WhatsApp Web, poi copia il link.';
+  }
+  function condividiFoto() {
+    if (!SHARE_FILE) return;
+    navigator.share({ files: [SHARE_FILE], title: SHARE_NAME, text: SHARE_INTRO + '\n' + SHARE_LINK }).catch(() => {});
+  }
+  function scaricaFoto() {
+    if (!SHARE_FOTO_URL) return;
+    const a = document.createElement('a');
+    a.href = SHARE_FOTO_URL; a.download = SHARE_FILE ? SHARE_FILE.name : 'prodotto.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   function shareCurrent() {
@@ -1820,6 +1880,7 @@
 
   let SHARE_INTRO = '';
   function openShareDialog(link, name, intro) {
+    nascondiFoto();
     SHARE_LINK = link;
     SHARE_NAME = name;
     SHARE_INTRO = intro || ('Dai un\'occhiata al nostro catalogo (' + name + '):');
@@ -1831,6 +1892,7 @@
   }
   function closeShareDialog() {
     document.getElementById('share-overlay').classList.remove('show');
+    nascondiFoto();
   }
   function copyShareLink() {
     const input = document.getElementById('share-link');
