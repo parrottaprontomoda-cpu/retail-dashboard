@@ -299,6 +299,13 @@ function detectMap() {
     map = m;
     hIdx = {}; headers.forEach((h, i) => { if (!(h in hIdx)) hIdx[h] = i; });
 }
+// Codice prodotto cliccabile: apre la scheda del prodotto nel Catalog Manager (nuova scheda del browser)
+const CATALOGO_PAGINA = 'catalogmanager.html';
+function linkProdotto(cod, testo) {
+    cod = String(cod || '').trim();
+    if (!cod) return esc(testo || '');
+    return `<a href="${CATALOGO_PAGINA}?prodotto=${encodeURIComponent(cod)}" target="_blank" rel="noopener" title="Apri il prodotto nel catalogo">${esc(testo || cod)} <i class="fas fa-external-link-alt small no-print"></i></a>`;
+}
 function val(r, k) { const h = map[k]; return h && hIdx[h] !== undefined ? String(r.v[hIdx[h]] ?? '').trim() : ''; }
 // Riga in prevendita = da ordinare al fornitore. Colonna PREVENDITA (di solito la N) = SI.
 // Se l'intestazione non è riconosciuta si usa direttamente la colonna N.
@@ -617,6 +624,7 @@ function renderReader() {
                 if (k === 'ordinato' && !prev && !v) return `<td><span class="text-muted small" title="Non in prevendita: si consegna dal magazzino">magazzino</span></td>`;
                 if (k === 'prevendita') return `<td>${prev ? '<span class="badge bg-warning text-dark">SI</span>' : '<span class="text-muted small">no</span>'}</td>`;
                 const warnPos = k === 'docpos' && !v && s === 'CONSEGNATO';
+                if (k === 'codice') return `<td>${linkProdotto(v)}</td>`;
                 return `<td${numCols.includes(k) ? ' class="text-end"' : ''}>${warn ? '<span class="badge bg-light text-danger border border-danger">da ordinare</span>' : warnPos ? '<span class="badge bg-light text-success border border-success">da importare</span>' : esc(v)}</td>`; }).join('')}
             ${extra.map(h => `<td>${esc(r.v[hIdx[h]])}</td>`).join('')}
             <td><span class="badge st ${stCls(s)}">${esc(s)}</span></td></tr>`;
@@ -791,7 +799,7 @@ function arrRenderLines(flashKey) {
     tb.innerHTML = ARR.lines.map((L, i) => {
         const q = ARR.qty[L.key] || 0;
         return `<tr class="${q !== L.attesa ? 'diff' : ''} ${L.key === flashKey ? 'flash' : ''}" id="aL${i}">
-            <td><strong>${esc(L.desc)}</strong>${L.codice ? '<div class="small text-muted">' + esc(L.codice) + '</div>' : ''}</td>
+            <td><strong>${esc(L.desc)}</strong>${L.codice ? '<div class="small">' + linkProdotto(L.codice) + '</div>' : ''}</td>
             <td>${esc(L.misura)} / ${esc(L.colore)}</td><td class="small">${esc(L.ean)}</td>
             <td class="text-end fw-bold">${L.attesa}</td><td class="text-end">${L.clienti.size}</td>
             <td class="text-center"><input type="number" min="0" class="form-control form-control-sm arr-qty mx-auto" data-k="${esc(L.key)}" value="${q}"></td></tr>`;

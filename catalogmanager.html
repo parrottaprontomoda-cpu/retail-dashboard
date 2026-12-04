@@ -962,6 +962,24 @@
     ripristinaCarrello();
     preparaAvvisi(d.avvisi);
     if (d.t === undefined) pianificaInvitoEmail();   // solo con i dati appena arrivati dal server
+    apriProdottoDaLink(d.t === undefined);
+  }
+
+  // Link diretto a un prodotto: catalogmanager.html?prodotto=CODICE (anche un EAN) apre subito la sua scheda.
+  // Lo usa Gestione Ordini cliccando il codice prodotto di una riga.
+  let PRODOTTO_LINK = (new URLSearchParams(window.location.search).get('prodotto') || '').trim();
+  function apriProdottoDaLink(datiFreschi) {
+    if (!PRODOTTO_LINK) return;
+    const q = PRODOTTO_LINK.toUpperCase();
+    const p = PRODUCTS.find(x => String(x.codiceProdotto || '').trim().toUpperCase() === q) ||
+              PRODUCTS.find(x => String(x.id).trim() === PRODOTTO_LINK);
+    if (!p) {
+      // con i dati salvati nel browser il prodotto potrebbe non esserci ancora: aspetto quelli del server
+      if (datiFreschi) { avviso('Prodotto ' + PRODOTTO_LINK + ' non trovato nel catalogo'); PRODOTTO_LINK = ''; }
+      return;
+    }
+    PRODOTTO_LINK = '';
+    apriScheda(String(p.codiceProdotto || p.id));
   }
 
   // ===== CARICAMENTO E RICHIAMO PRODOTTI (solo ADMIN) =====
