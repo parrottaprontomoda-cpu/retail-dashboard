@@ -749,20 +749,65 @@
   if (urlParams.get('condiviso') === '1') document.body.classList.add('shared-mode');
 
   // ===== CACHE LOCALE =====
-  function readCache() {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return null;
-      const obj = JSON.parse(raw);
-      if (obj && Array.isArray(obj.products) && obj.products.length) return obj;
-    } catch (e) {}
-    return null;
+  // Il catalogo si salva nel database del browser (IndexedDB): ha molto più spazio di localStorage,
+  // che con migliaia di articoli si riempiva e non salvava più nulla. Si salva il formato compatto.
+  function cacheDb() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('IndexedDB non disponibile'));
+      const q = indexedDB.open('catalogo_cache', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('kv');
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
   }
-  function writeCache(data) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), products: data.products, cliente: data.cliente || null, prezzi: data.prezzi, avvisi: data.avvisi || [] })); } catch (e) {}
+  function cacheOp(modo, fn) {
+    return cacheDb().then(db => new Promise((res, rej) => {
+      const tx = db.transaction('kv', modo);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    }));
+  }
+  function readCache() {
+    return cacheOp('readonly', st => st.get(CACHE_KEY))
+      .then(obj => {
+        if (!obj) return null;
+        const d = espandiDati(obj);
+        return (d && Array.isArray(d.products) && d.products.length) ? d : null;
+      })
+      .catch(() => null);
+  }
+  function writeCache(raw) {
+    try { localStorage.removeItem(CACHE_KEY); } catch (e) {}   // vecchia copia in localStorage
+    cacheOp('readwrite', st => st.put(Object.assign({ t: Date.now() }, raw, { cliente: raw.cliente || null, avvisi: raw.avvisi || [] }), CACHE_KEY)).catch(() => {});
+  }
+  function clearCache() {
+    try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+    return cacheOp('readwrite', st => st.delete(CACHE_KEY)).catch(() => {});
+  }
+  // Formato compatto del server: ogni valore è scritto una volta in "valori", ogni EAN è una riga di indici
+  function espandiDati(d) {
+    if (!d || !d.compatto || Array.isArray(d.products)) return d;
+    const c = d.compatto, F = c.campi, V = c.valori, comuni = c.comuni || {};
+    const products = c.righe.map(r => {
+      const o = {};
+      for (let i = 0; i < F.length; i++) if (r[i] >= 0) o[F[i]] = V[r[i]];
+      return Object.assign(o, comuni);
+    });
+    const out = Object.assign({}, d, { products: products });
+    delete out.compatto;
+    return out;
+  }
+  // Risposta appena arrivata: salvo la copia compatta e restituisco i prodotti pronti per la pagina
+  function riceviDati(raw) {
+    const data = espandiDati(raw);
+    if (!data || !data.ok || !Array.isArray(data.products)) throw new Error('Risposta API non valida');
+    writeCache(raw);
+    return data;
   }
   function productsUrl() {
-    return API_URL + '?action=products' + (CLIENT_CODE ? '&cli=' + encodeURIComponent(CLIENT_CODE) : '');
+    return API_URL + '?action=products&formato=c' + (CLIENT_CODE ? '&cli=' + encodeURIComponent(CLIENT_CODE) : '');
   }
 
   // Risposta del server: chi è il cliente e se può vedere i prezzi
@@ -1153,8 +1198,7 @@
           (j.saltati && j.saltati.length ? '<br><small>Saltati: ' + escHtml(j.saltati.join(', ')) + '</small>' : '') +
           '<br><small>Il catalogo si aggiorna da solo.</small>';
       }
-      try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
-      loadProducts();
+      clearCache().then(loadProducts);
     } catch (e) {
       es.className = 'cr-esito err'; es.textContent = e.message;
       aggiornaPulsanteCarico();
@@ -1434,7 +1478,10 @@
     const errorEl = document.getElementById('error-msg');
     errorEl.style.display = 'none';
 
-    const cached = readCache();
+    readCache().then(cached => caricaConCache(cached, loadingEl, errorEl));
+  }
+
+  function caricaConCache(cached, loadingEl, errorEl) {
     if (cached) {
       applyServerData(cached);
       startCountdown('banner');
@@ -1449,12 +1496,11 @@
 
     fetch(productsUrl(), ctrl ? { signal: ctrl.signal } : undefined)
       .then(r => r.json())
-      .then(data => {
-        if (!data || !data.ok || !Array.isArray(data.products)) throw new Error('Risposta API non valida');
+      .then(raw => {
+        const data = riceviDati(raw);
         stopCountdown();
         loadingEl.style.display = 'none';
         setBanner('');
-        writeCache(data);
         applyServerData(data);
       })
       .catch(err => {
@@ -2488,10 +2534,8 @@
     let fresh = true;
     fetch(productsUrl())
       .then(r => r.json())
-      .then(data => {
-        if (!data || !data.ok || !Array.isArray(data.products)) throw new Error('Risposta API non valida');
-        writeCache(data);
-        applyServerData(data);
+      .then(raw => {
+        applyServerData(riceviDati(raw));
       })
       .catch(() => { fresh = false; })
       .finally(() => {
