@@ -171,6 +171,19 @@
   .scheda-cuore.on { background: #d81b60; color: #fff; border-color: #d81b60; }
   .pref-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fce4ec; border: 1px solid #f48fb1; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #880e4f; }
   .pref-strip.visti { background: #eceff1; border-color: #b0bec5; color: #263238; }
+  /* ===== Tag e prodotti simili (come nel catalogo B2C) ===== */
+  .scheda-hashtag { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .htag { background: #f1f5f9; color: #334155; border: none; border-radius: 10px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .htag:hover { background: #e2e8f0; }
+  .simili { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eee; }
+  .simili h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #888; }
+  .simili-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  .sim-card { flex: 0 0 132px; scroll-snap-align: start; border: 1px solid #eee; border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; padding: 0; font: inherit; }
+  .sim-card img { width: 100%; height: 132px; object-fit: contain; background: #fafafa; display: block; }
+  .sim-card .sim-nome { font-size: 12px; font-weight: 700; padding: 6px 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sim-card .sim-prezzo { font-size: 12px; padding: 2px 8px 8px; color: #333; }
+  .tag-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #334155; }
+  .tag-strip button { border: 1px solid #334155; background: #fff; color: #334155; border-radius: 16px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
   .pref-strip button { border: 1px solid currentColor; background: #fff; color: inherit; border-radius: 16px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
   .offerte-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #ffebee; border: 1px solid #ef9a9a; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #b71c1c; }
   .offerte-strip button { border: 1px solid #c62828; background: #fff; color: #c62828; border-radius: 16px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
@@ -727,6 +740,59 @@
     window.scrollTo(0, 0);
   }
 
+  // ===== TAG E PRODOTTI SIMILI (stessa logica del catalogo B2C) =====
+  // Tag di un prodotto: gli #hashtag scritti nella descrizione (es. "#cotone #caldo #bambino")
+  // più tipo, materiale, categoria e catalogo. Toccando un tag si vedono tutti i prodotti con quel tag;
+  // nella scheda compaiono i "Prodotti simili", cioè quelli con più tag in comune.
+  let TAG = '';
+  let TAGS_IDX = null, TAGS_SRC = null;
+  const RE_HASHTAG = /#[\p{L}\p{N}_]+/gu;
+  const senzaHashtag = t => String(t || '').replace(RE_HASHTAG, '').replace(/[ \t]{2,}/g, ' ').trim();
+  function tagsIndice() {
+    if (TAGS_SRC === PRODUCTS && TAGS_IDX) return TAGS_IDX;
+    const idx = {};
+    PRODUCTS.forEach(p => {
+      const k = String(p.codiceProdotto || p.id);
+      let e = idx[k];
+      if (!e) {
+        e = idx[k] = { tags: new Set(), hash: new Set(), catalogo: p.catalogo, disponibile: false };
+        [p.tipo, p.materiale, p.categoria, p.catalogo].forEach(t => { const x = norm(t).replace(/\s+/g, ''); if (x) e.tags.add(x); });
+      }
+      (String(p.descrizione || '').match(RE_HASHTAG) || []).forEach(t => { const x = norm(t.slice(1)); if (x) { e.tags.add(x); e.hash.add(x); } });
+      if (p.disponibile) e.disponibile = true;
+    });
+    TAGS_SRC = PRODUCTS; TAGS_IDX = idx;
+    return idx;
+  }
+  function tagsDi(k) {
+    const e = tagsIndice()[String(k)];
+    if (!e) return [];
+    return [...e.hash].concat([...e.tags].filter(t => !e.hash.has(t)));   // prima gli #hashtag
+  }
+  // Prodotti ordinabili con più tag in comune: un #hashtag in comune vale 2, tipo/materiale/categoria/catalogo 1
+  function prodottiSimili(k, max) {
+    const idx = tagsIndice(), me = idx[String(k)];
+    if (!me || !me.tags.size) return [];
+    const out = [];
+    Object.keys(idx).forEach(k2 => {
+      if (k2 === String(k)) return;
+      const e = idx[k2];
+      if (!e.disponibile) return;
+      let sc = 0;
+      e.tags.forEach(t => { if (me.tags.has(t)) sc += (me.hash.has(t) && e.hash.has(t)) ? 2 : 1; });
+      if (sc >= 2) out.push([k2, sc + (e.catalogo === me.catalogo ? 0.5 : 0)]);
+    });
+    return out.sort((a, b) => b[1] - a[1]).slice(0, max || 12).map(x => x[0]);
+  }
+  function filtroTag(t) {
+    TAG = norm(t || '');
+    if (TAG) { SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_OFFERTE = false; SOLO_VISTI = false; SOLO_PREF = false; track('filtro', 'tag', TAG); }
+    if (SCHEDA_K) chiudiScheda();
+    renderFilters();
+    updateFilters();
+    window.scrollTo(0, 0);
+  }
+
   function eNuovo(p) {
     const d = String((p && p.dataCarico) || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
@@ -755,6 +821,7 @@
   function matchesFilters(p) {
     if (SOLO_NUOVI && !NUOVI_KEYS.has(String(p.codiceProdotto || p.id))) return false;
     if (SOLO_OFFERTE && !OFFERTE_KEYS.has(String(p.codiceProdotto || p.id))) return false;
+    if (TAG && !((tagsIndice()[String(p.codiceProdotto || p.id)] || {}).tags || new Set()).has(TAG)) return false;
     if (SOLO_VISTI && !LISTA_ATTIVA.has(String(p.codiceProdotto || p.id))) return false;
     if (SOLO_PREF && !LISTA_ATTIVA.has(String(p.codiceProdotto || p.id))) return false;
     const matchCat = ACTIVE_CAT === 'Tutti' || norm(p.categoria) === norm(ACTIVE_CAT);
@@ -1641,7 +1708,7 @@
     fillSelect('f-tipo', 'Tutti i tipi', countBy(base2.filter(p => !ACTIVE_MAT || norm(p.materiale) === norm(ACTIVE_MAT)), 'tipo'), ACTIVE_TIPO);
     fillSelect('f-materiale', 'Tutti i materiali', countBy(base2.filter(p => !ACTIVE_TIPO || norm(p.tipo) === norm(ACTIVE_TIPO)), 'materiale'), ACTIVE_MAT);
 
-    const anyActive = ACTIVE_CATALOGS.size > 0 || ACTIVE_CAT !== 'Tutti' || ACTIVE_TIPO || ACTIVE_MAT || document.getElementById('search').value.trim() || (SOLO_NUOVI && !NUOVI_AUTO) || SOLO_OFFERTE || SOLO_VISTI || SOLO_PREF;
+    const anyActive = ACTIVE_CATALOGS.size > 0 || ACTIVE_CAT !== 'Tutti' || ACTIVE_TIPO || ACTIVE_MAT || document.getElementById('search').value.trim() || (SOLO_NUOVI && !NUOVI_AUTO) || SOLO_OFFERTE || SOLO_VISTI || SOLO_PREF || TAG;
     const nPref = listaPresente('preferiti').length, nVisti = listaPresente('visti').length;
     const pb = document.getElementById('pref-btn');
     pb.hidden = !nPref && !SOLO_PREF;
@@ -1682,7 +1749,7 @@
     ACTIVE_CAT = 'Tutti';
     ACTIVE_TIPO = '';
     ACTIVE_MAT = '';
-    SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_OFFERTE = false; SOLO_VISTI = false; SOLO_PREF = false;
+    SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_OFFERTE = false; SOLO_VISTI = false; SOLO_PREF = false; TAG = '';
     document.getElementById('search').value = '';
     renderFilters();
     updateFilters();
@@ -2132,6 +2199,9 @@
     if (SOLO_OFFERTE) {
       html += `<div class="offerte-strip">🏷️ <b>Offerte attive</b> dal maggiore al minore sconto<button onclick="toggleOfferte(false)">Vedi tutto il catalogo</button></div>`;
     }
+    if (TAG) {
+      html += `<div class="tag-strip">🏷️ Prodotti con il tag <b>#${escHtml(TAG)}</b><button onclick="filtroTag('')">× Togli il tag</button></div>`;
+    }
     if (SOLO_PREF) {
       html += `<div class="pref-strip">❤️ <b>I tuoi preferiti</b> · tocca il cuore su una foto per togliere un articolo<button onclick="togglePreferiti(false)">Vedi tutto il catalogo</button></div>`;
     }
@@ -2265,19 +2335,42 @@
           <button class="scheda-cuore${ePreferito(gk) ? ' on' : ''}" onclick="togglePreferito('${escHtml(gk).replace(/'/g, '&#39;')}')">${ePreferito(gk) ? '♥ Nei preferiti' : '♡ Aggiungi ai preferiti'}</button>
           <div class="scheda-tags">${g.nuovo && !g.terminato ? '<span class="scheda-tag nuovo">🆕 Nuovo arrivo</span>' : ''}${g.tipo ? `<span class="scheda-tag">${escHtml(g.tipo)}</span>` : ''}${g.materiale ? `<span class="scheda-tag">🧵 ${escHtml(g.materiale)}</span>` : ''}</div>
           <div class="price">${priceHtml(g)}${PREZZI ? ' <span class="iva-label">+ IVA</span>' : ''}${packSize > 1 ? ` <span class="pack-label">📦 collo da ${packSize} pz</span>` : ''}${hasPresale ? ' <span class="presale-label">🕒 prevendita</span>' : ''}${saleUntilHtml(g)}</div>
-          ${g.descrizione ? `<p class="scheda-descr">${escHtml(g.descrizione)}</p>` : ''}
+          ${senzaHashtag(g.descrizione) ? `<p class="scheda-descr">${escHtml(senzaHashtag(g.descrizione))}</p>` : ''}
+          ${(() => { const tg = tagsDi(gk); return tg.length ? `<div class="scheda-hashtag">${tg.slice(0, 10).map(t => `<button class="htag" data-tag="${escHtml(t)}">#${escHtml(t)}</button>`).join('')}</div>` : ''; })()}
         </div>
       </div>
-      <div class="scheda-taglie">${renderVariantMatrix(g)}</div>`;
+      <div class="scheda-taglie">${renderVariantMatrix(g)}</div>
+      ${similiHtml(gk)}`;
     corpo.scrollTop = dall_inizio ? 0 : st;
     const n = Object.keys(CART).reduce((t, id) => t + CART[id].qty, 0);
     document.getElementById('scheda-cart').textContent = '🛒 Carrello' + (n ? ' (' + n + ' ' + (n > 1 ? 'colli' : 'collo') + ')' : '');
     document.getElementById('scheda-cart').hidden = !PREZZI;
   }
-  // serie / pastiglie colore dentro la scheda di dettaglio
+  function similiHtml(gk) {
+    const sim = prodottiSimili(gk, 12);
+    if (!sim.length) return '';
+    const pos = {}; sim.forEach((k, i) => { pos[k] = i; });
+    const gruppi = groupProducts(PRODUCTS.filter(p => pos.hasOwnProperty(String(p.codiceProdotto || p.id))))
+      .sort((a, b) => pos[String(a.codiceProdotto || a.variants[0].id)] - pos[String(b.codiceProdotto || b.variants[0].id)]);
+    return `<div class="simili"><h4>Prodotti simili</h4><div class="simili-row">${gruppi.map(s => {
+      const k = String(s.codiceProdotto || s.variants[0].id);
+      const img = (s.immagini && s.immagini[0]) || s.immagine || 'https://via.placeholder.com/300x200?text=Foto';
+      return `<button class="sim-card" data-k="${escHtml(k)}"><img src="${escHtml(img)}" alt="" loading="lazy"><div class="sim-nome">${escHtml(s.nome)}</div><div class="sim-prezzo">${PREZZI ? priceHtml(s) : escHtml(s.catalogo || '')}</div></button>`;
+    }).join('')}</div></div>`;
+  }
+  // serie / pastiglie colore, tag e prodotti simili dentro la scheda di dettaglio
   document.getElementById('scheda-corpo').addEventListener('click', e => {
     const serie = e.target.closest('.serie-btn');
-    if (serie) aggiungiSerie(serie.dataset.k, serie.dataset.col);
+    if (serie) { aggiungiSerie(serie.dataset.k, serie.dataset.col); return; }
+    const tag = e.target.closest('.htag');
+    if (tag) { filtroTag(tag.dataset.tag); return; }
+    const sim = e.target.closest('.sim-card');
+    if (sim) {
+      SCHEDA_K = String(sim.dataset.k);
+      registraVistoRecente(SCHEDA_K);
+      track('prodotto', 'simile', nomeArticolo(SCHEDA_K));
+      renderScheda(true);
+    }
   });
 
   // ===== CARRELLO =====
