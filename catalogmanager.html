@@ -168,6 +168,9 @@
   .cuore.on { background: #d81b60; color: #fff; }
   .scheda-cuore { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; border: 1px solid #f48fb1; background: #fff; color: #ad1457;
     border-radius: 18px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .scheda-share { display: none; margin: 0 0 10px 6px; border: 1px solid #1e88e5; background: #fff; color: #1565c0;
+    border-radius: 18px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  body.admin-mode .scheda-share { display: inline-flex; align-items: center; gap: 6px; }
   .scheda-cuore.on { background: #d81b60; color: #fff; border-color: #d81b60; }
   .pref-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fce4ec; border: 1px solid #f48fb1; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #880e4f; }
   .pref-strip.visti { background: #eceff1; border-color: #b0bec5; color: #263238; }
@@ -1797,6 +1800,16 @@
     return parts.length ? parts.join(' · ') : 'Tutto il catalogo';
   }
 
+  // Link a un singolo prodotto da mandare ai clienti (solo ADMIN): apre direttamente la sua scheda.
+  // Il link non contiene il tuo codice: chi ha già aperto il suo link personale vede i suoi prezzi.
+  function condividiProdotto(k) {
+    const g = trovaGruppo(String(k));
+    const baseUrl = window.location.href.split('#')[0].split('?')[0];
+    const link = baseUrl + '?prodotto=' + encodeURIComponent(String(k)) + '&condiviso=1';
+    const nome = g ? g.nome + (g.codiceProdotto ? ' (Cod. ' + g.codiceProdotto + ')' : '') : String(k);
+    openShareDialog(link, nome, 'Guarda questo articolo nel nostro catalogo: ' + nome);
+  }
+
   function shareCurrent() {
     openShareDialog(buildCurrentLink(), currentSelectionName());
   }
@@ -1805,9 +1818,11 @@
   let SHARE_LINK = '';
   let SHARE_NAME = '';
 
-  function openShareDialog(link, name) {
+  let SHARE_INTRO = '';
+  function openShareDialog(link, name, intro) {
     SHARE_LINK = link;
     SHARE_NAME = name;
+    SHARE_INTRO = intro || ('Dai un\'occhiata al nostro catalogo (' + name + '):');
     document.getElementById('share-title').textContent = 'Condividi: ' + name;
     document.getElementById('share-link').value = link;
     document.getElementById('share-msg').textContent = '';
@@ -1833,12 +1848,12 @@
     }
   }
   function shareWhatsApp() {
-    const text = 'Dai un\'occhiata al nostro catalogo (' + SHARE_NAME + '):\n' + SHARE_LINK;
+    const text = SHARE_INTRO + '\n' + SHARE_LINK;
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
   }
   function shareNative() {
     if (!navigator.share) return;
-    navigator.share({ title: SHARE_NAME, text: 'Dai un\'occhiata al nostro catalogo (' + SHARE_NAME + '):', url: SHARE_LINK }).catch(() => {});
+    navigator.share({ title: SHARE_NAME, text: SHARE_INTRO, url: SHARE_LINK }).catch(() => {});
   }
 
   // ===== FILTRI =====
@@ -2350,7 +2365,7 @@
         <div class="scheda-info">
           <h2>${escHtml(g.nome)}</h2>
           <p class="scheda-meta">${escHtml(g.catalogo || '')}${g.codiceProdotto ? ' · Cod. ' + escHtml(g.codiceProdotto) : ''}</p>
-          <button class="scheda-cuore${ePreferito(gk) ? ' on' : ''}" onclick="togglePreferito('${escHtml(gk).replace(/'/g, '&#39;')}')">${ePreferito(gk) ? '♥ Nei preferiti' : '♡ Aggiungi ai preferiti'}</button>
+          <button class="scheda-cuore${ePreferito(gk) ? ' on' : ''}" onclick="togglePreferito('${escHtml(gk).replace(/'/g, '&#39;')}')">${ePreferito(gk) ? '♥ Nei preferiti' : '♡ Aggiungi ai preferiti'}</button><button class="scheda-share" onclick="condividiProdotto('${escHtml(gk).replace(/'/g, '&#39;')}')">🔗 Condividi con i clienti</button>
           <div class="scheda-tags">${g.nuovo && !g.terminato ? '<span class="scheda-tag nuovo">🆕 Nuovo arrivo</span>' : ''}${g.tipo ? `<span class="scheda-tag">${escHtml(g.tipo)}</span>` : ''}${g.materiale ? `<span class="scheda-tag">🧵 ${escHtml(g.materiale)}</span>` : ''}</div>
           <div class="price">${priceHtml(g)}${PREZZI ? ' <span class="iva-label">+ IVA</span>' : ''}${packSize > 1 ? ` <span class="pack-label">📦 collo da ${packSize} pz</span>` : ''}${hasPresale ? ' <span class="presale-label">🕒 prevendita</span>' : ''}${saleUntilHtml(g)}</div>
           ${senzaHashtag(g.descrizione) ? `<p class="scheda-descr">${escHtml(senzaHashtag(g.descrizione))}</p>` : ''}
