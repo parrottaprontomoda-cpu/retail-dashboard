@@ -156,6 +156,22 @@
   #offerte-btn { color: #c62828; border-color: #ef9a9a; font-weight: 700; }
   #offerte-btn.on { background: #e53935; color: #fff; border-color: #e53935; }
   #offerte-btn[hidden] { display: none; }
+  /* ===== Visti di recente e Preferiti ===== */
+  #visti-btn, #pref-btn { font-weight: 700; }
+  #visti-btn { color: #37474f; border-color: #b0bec5; }
+  #visti-btn.on { background: #455a64; color: #fff; border-color: #455a64; }
+  #pref-btn { color: #ad1457; border-color: #f48fb1; }
+  #pref-btn.on { background: #d81b60; color: #fff; border-color: #d81b60; }
+  #visti-btn[hidden], #pref-btn[hidden] { display: none; }
+  .cuore { position: absolute; right: 8px; bottom: 8px; z-index: 4; width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.92); box-shadow: 0 2px 6px rgba(0,0,0,.25); font-size: 19px; line-height: 38px; padding: 0; color: #d81b60; }
+  .cuore.on { background: #d81b60; color: #fff; }
+  .scheda-cuore { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; border: 1px solid #f48fb1; background: #fff; color: #ad1457;
+    border-radius: 18px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .scheda-cuore.on { background: #d81b60; color: #fff; border-color: #d81b60; }
+  .pref-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fce4ec; border: 1px solid #f48fb1; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #880e4f; }
+  .pref-strip.visti { background: #eceff1; border-color: #b0bec5; color: #263238; }
+  .pref-strip button { border: 1px solid currentColor; background: #fff; color: inherit; border-radius: 16px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
   .offerte-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #ffebee; border: 1px solid #ef9a9a; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #b71c1c; }
   .offerte-strip button { border: 1px solid #c62828; background: #fff; color: #c62828; border-radius: 16px; padding: 5px 12px; font-weight: 700; cursor: pointer; }
   .nuovi-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff3e0; border: 1px solid #ffcc80;
@@ -438,6 +454,8 @@
     <select id="f-tipo" data-field="tipo" aria-label="Tipo"></select>
     <select id="f-materiale" data-field="materiale" aria-label="Materiale"></select>
     <button id="offerte-btn" onclick="toggleOfferte()" hidden>🏷️ Offerte</button>
+    <button id="pref-btn" onclick="togglePreferiti()" hidden>❤️ Preferiti</button>
+    <button id="visti-btn" onclick="toggleVisti()" hidden>👁️ Visti di recente</button>
     <button id="reset-btn" onclick="resetFilters()" hidden>✕ Azzera</button>
     <button id="share-btn" onclick="shareCurrent()">🔗 Condividi</button>
   </div>
@@ -649,10 +667,63 @@
   }
   function toggleOfferte(forza) {
     SOLO_OFFERTE = typeof forza === 'boolean' ? forza : !SOLO_OFFERTE;
-    if (SOLO_OFFERTE) { SOLO_NUOVI = false; NUOVI_AUTO = false; track('filtro', 'offerte', 'Offerte'); }
+    if (SOLO_OFFERTE) { SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_VISTI = false; SOLO_PREF = false; track('filtro', 'offerte', 'Offerte'); }
     renderFilters();
     updateFilters();
     syncUrl();
+    window.scrollTo(0, 0);
+  }
+
+  // ===== VISTI DI RECENTE E PREFERITI =====
+  // Salvati nel browser del cliente (un elenco per ogni codice cliente). I preferiti vengono anche
+  // registrati nel foglio delle visite, così sai quali articoli interessano a ogni cliente.
+  const MAX_VISTI = 20;
+  let SOLO_VISTI = false, SOLO_PREF = false;
+  const chiaveLista = nome => 'catalogo_' + nome + '_' + (CLIENT_CODE || 'pubblico');
+  function leggiLista(nome) {
+    try { const a = JSON.parse(localStorage.getItem(chiaveLista(nome)) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
+  }
+  function scriviLista(nome, a) { try { localStorage.setItem(chiaveLista(nome), JSON.stringify(a)); } catch (e) {} }
+  // solo i codici ancora presenti nel catalogo
+  function listaPresente(nome) {
+    const presenti = new Set(PRODUCTS.map(p => String(p.codiceProdotto || p.id)));
+    return leggiLista(nome).filter(k => presenti.has(k));
+  }
+  function registraVistoRecente(k) {
+    k = String(k);
+    const a = leggiLista('visti').filter(x => x !== k);
+    a.unshift(k);
+    scriviLista('visti', a.slice(0, MAX_VISTI));
+  }
+  function ePreferito(k) { return leggiLista('preferiti').indexOf(String(k)) >= 0; }
+  function nomeArticolo(k) {
+    const p = PRODUCTS.find(x => String(x.codiceProdotto || x.id) === String(k));
+    return p ? p.nome + (p.codiceProdotto ? ' (Cod. ' + p.codiceProdotto + ')' : '') : String(k);
+  }
+  function togglePreferito(k) {
+    k = String(k);
+    const a = leggiLista('preferiti');
+    const i = a.indexOf(k);
+    if (i >= 0) { a.splice(i, 1); track('preferito', 'tolto', nomeArticolo(k)); }
+    else { a.unshift(k); track('preferito', 'aggiunto', nomeArticolo(k)); }
+    scriviLista('preferiti', a);
+    if (SOLO_PREF && !a.length) SOLO_PREF = false;
+    renderFilters();
+    updateFilters(true);
+    if (SCHEDA_K) renderScheda();
+  }
+  function toggleVisti(forza) {
+    SOLO_VISTI = typeof forza === 'boolean' ? forza : !SOLO_VISTI;
+    if (SOLO_VISTI) { SOLO_PREF = false; SOLO_OFFERTE = false; SOLO_NUOVI = false; NUOVI_AUTO = false; track('filtro', 'visti', 'Visti di recente'); }
+    renderFilters();
+    updateFilters();
+    window.scrollTo(0, 0);
+  }
+  function togglePreferiti(forza) {
+    SOLO_PREF = typeof forza === 'boolean' ? forza : !SOLO_PREF;
+    if (SOLO_PREF) { SOLO_VISTI = false; SOLO_OFFERTE = false; SOLO_NUOVI = false; NUOVI_AUTO = false; track('filtro', 'preferiti', 'Preferiti'); }
+    renderFilters();
+    updateFilters();
     window.scrollTo(0, 0);
   }
 
@@ -672,7 +743,7 @@
   function toggleNuovi(forza) {
     SOLO_NUOVI = typeof forza === 'boolean' ? forza : !SOLO_NUOVI;
     NUOVI_AUTO = false;
-    if (SOLO_NUOVI) track('filtro', 'novita', 'Nuovi arrivi');
+    if (SOLO_NUOVI) { SOLO_VISTI = false; SOLO_PREF = false; track('filtro', 'novita', 'Nuovi arrivi'); }
     renderFilters();
     updateFilters();
     syncUrl();
@@ -684,6 +755,8 @@
   function matchesFilters(p) {
     if (SOLO_NUOVI && !NUOVI_KEYS.has(String(p.codiceProdotto || p.id))) return false;
     if (SOLO_OFFERTE && !OFFERTE_KEYS.has(String(p.codiceProdotto || p.id))) return false;
+    if (SOLO_VISTI && !LISTA_ATTIVA.has(String(p.codiceProdotto || p.id))) return false;
+    if (SOLO_PREF && !LISTA_ATTIVA.has(String(p.codiceProdotto || p.id))) return false;
     const matchCat = ACTIVE_CAT === 'Tutti' || norm(p.categoria) === norm(ACTIVE_CAT);
     const matchCatalog = ACTIVE_CATALOGS.size === 0 || ACTIVE_CATALOGS.has(p.catalogo);
     const matchTipo = !ACTIVE_TIPO || norm(p.tipo) === norm(ACTIVE_TIPO);
@@ -1568,7 +1641,16 @@
     fillSelect('f-tipo', 'Tutti i tipi', countBy(base2.filter(p => !ACTIVE_MAT || norm(p.materiale) === norm(ACTIVE_MAT)), 'tipo'), ACTIVE_TIPO);
     fillSelect('f-materiale', 'Tutti i materiali', countBy(base2.filter(p => !ACTIVE_TIPO || norm(p.tipo) === norm(ACTIVE_TIPO)), 'materiale'), ACTIVE_MAT);
 
-    const anyActive = ACTIVE_CATALOGS.size > 0 || ACTIVE_CAT !== 'Tutti' || ACTIVE_TIPO || ACTIVE_MAT || document.getElementById('search').value.trim() || (SOLO_NUOVI && !NUOVI_AUTO) || SOLO_OFFERTE;
+    const anyActive = ACTIVE_CATALOGS.size > 0 || ACTIVE_CAT !== 'Tutti' || ACTIVE_TIPO || ACTIVE_MAT || document.getElementById('search').value.trim() || (SOLO_NUOVI && !NUOVI_AUTO) || SOLO_OFFERTE || SOLO_VISTI || SOLO_PREF;
+    const nPref = listaPresente('preferiti').length, nVisti = listaPresente('visti').length;
+    const pb = document.getElementById('pref-btn');
+    pb.hidden = !nPref && !SOLO_PREF;
+    pb.classList.toggle('on', SOLO_PREF);
+    pb.textContent = '❤️ Preferiti (' + nPref + ')';
+    const vb = document.getElementById('visti-btn');
+    vb.hidden = !nVisti && !SOLO_VISTI;
+    vb.classList.toggle('on', SOLO_VISTI);
+    vb.textContent = '👁️ Visti di recente (' + nVisti + ')';
     const ob = document.getElementById('offerte-btn');
     ob.hidden = !PREZZI || OFFERTE_KEYS.size === 0;   // senza prezzi visibili le offerte non hanno senso
     ob.classList.toggle('on', SOLO_OFFERTE);
@@ -1600,7 +1682,7 @@
     ACTIVE_CAT = 'Tutti';
     ACTIVE_TIPO = '';
     ACTIVE_MAT = '';
-    SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_OFFERTE = false;
+    SOLO_NUOVI = false; NUOVI_AUTO = false; SOLO_OFFERTE = false; SOLO_VISTI = false; SOLO_PREF = false;
     document.getElementById('search').value = '';
     renderFilters();
     updateFilters();
@@ -1686,14 +1768,22 @@
     }, 150);
   }
 
+  let LISTA_ATTIVA = new Set();
   function updateFilters(keepPage) {
     const prevDisplayed = currentDisplayed;
+    const ordineLista = SOLO_VISTI ? leggiLista('visti') : SOLO_PREF ? leggiLista('preferiti') : [];
+    LISTA_ATTIVA = new Set(ordineLista);
     filteredGroups = groupProducts(PRODUCTS.filter(matchesFilters));
+    // Visti e preferiti: dal più recente
+    if (ordineLista.length) {
+      const pos = g => { const i = ordineLista.indexOf(String(g.codiceProdotto || g.variants[0].id)); return i < 0 ? 1e9 : i; };
+      filteredGroups = filteredGroups.slice().sort((a, b) => pos(a) - pos(b));
+    }
     // Offerte: dallo sconto maggiore al minore (a parità, resta l'ordine "ultimo caricato per primo")
     if (SOLO_OFFERTE) filteredGroups = filteredGroups.map((g, i) => [g, i]).sort((a, b) => (scontoAttivo(b[0]) - scontoAttivo(a[0])) || (a[1] - b[1])).map(x => x[0]);
     // Senza un catalogo scelto, gli articoli dei "tuoi brand" vengono per primi
     const fav = brandPreferiti();
-    if (fav.length && ACTIVE_CATALOGS.size === 0 && !SOLO_OFFERTE) {
+    if (fav.length && ACTIVE_CATALOGS.size === 0 && !SOLO_OFFERTE && !SOLO_VISTI && !SOLO_PREF) {
       const rank = g => { const i = fav.indexOf(g.catalogo); return i < 0 ? fav.length : i; };
       filteredGroups = filteredGroups.map((g, i) => [g, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(x => x[0]);
     }
@@ -2036,15 +2126,22 @@
 
     const visibleGroups = filteredGroups.slice(0, currentDisplayed);
     const fav = brandPreferiti();
+    const prefSet = new Set(leggiLista('preferiti'));
 
     let html = '';
     if (SOLO_OFFERTE) {
       html += `<div class="offerte-strip">🏷️ <b>Offerte attive</b> dal maggiore al minore sconto<button onclick="toggleOfferte(false)">Vedi tutto il catalogo</button></div>`;
     }
+    if (SOLO_PREF) {
+      html += `<div class="pref-strip">❤️ <b>I tuoi preferiti</b> · tocca il cuore su una foto per togliere un articolo<button onclick="togglePreferiti(false)">Vedi tutto il catalogo</button></div>`;
+    }
+    if (SOLO_VISTI) {
+      html += `<div class="pref-strip visti">👁️ <b>Visti di recente</b> · gli ultimi ${MAX_VISTI} articoli che hai aperto<button onclick="toggleVisti(false)">Vedi tutto il catalogo</button></div>`;
+    }
     if (SOLO_NUOVI) {
       html += `<div class="nuovi-strip">🆕 <b>Nuovi arrivi</b> degli ultimi ${GIORNI_NOVITA} giorni<button onclick="toggleNuovi(false)">Vedi tutto il catalogo</button></div>`;
     }
-    if (fav.length && ACTIVE_CATALOGS.size === 0 && !SOLO_NUOVI && !SOLO_OFFERTE) {
+    if (fav.length && ACTIVE_CATALOGS.size === 0 && !SOLO_NUOVI && !SOLO_OFFERTE && !SOLO_VISTI && !SOLO_PREF) {
       html += `<div class="fav-strip"><strong>⭐ I tuoi brand:</strong>${fav.map(n => `<button class="fav-chip" data-brand="${escHtml(n)}">${escHtml(n)}</button>`).join('')}</div>`;
     }
 
@@ -2068,6 +2165,7 @@
             ${g.tipo ? `<span class="tipo-badge">${escHtml(g.tipo)}</span>` : ''}
             ${g.nuovo && !g.terminato ? `<span class="nuovo-badge${g.tipo ? ' sotto' : ''}">🆕 NUOVO ARRIVO</span>` : ''}
             ${g.terminato ? '<div class="terminato-band">Terminato</div>' : ''}
+            <button class="cuore${prefSet.has(gk) ? ' on' : ''}" data-k="${escHtml(gk)}" aria-label="${prefSet.has(gk) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}" title="${prefSet.has(gk) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}">${prefSet.has(gk) ? '♥' : '♡'}</button>
             ${fav.indexOf(g.catalogo) >= 0 ? '<span class="fav-tag">⭐ il tuo brand</span>' : ''}
             ${g.materiale ? `<div class="ribbon-wrap"><div class="ribbon" title="${escHtml(g.materiale)}">${escHtml(g.materiale)}</div></div>` : ''}
           </div>
@@ -2095,6 +2193,8 @@
   }
 
   document.getElementById('grid').addEventListener('click', e => {
+    const cuore = e.target.closest('.cuore');
+    if (cuore) { e.stopPropagation(); togglePreferito(cuore.dataset.k); return; }
     const serie = e.target.closest('.serie-btn');
     if (serie) { aggiungiSerie(serie.dataset.k, serie.dataset.col); return; }
     const wrap = e.target.closest('.img-wrap[data-k]');
@@ -2120,6 +2220,7 @@
   }
   function apriScheda(k) {
     SCHEDA_K = String(k);
+    registraVistoRecente(SCHEDA_K);
     document.getElementById('scheda-pop').classList.add('show');
     document.body.style.overflow = 'hidden';
     try { history.pushState({ scheda: 1 }, '', location.href); } catch (e) {}
@@ -2130,6 +2231,7 @@
     SCHEDA_K = null;
     document.getElementById('scheda-pop').classList.remove('show');
     document.body.style.overflow = '';
+    renderFilters();   // aggiorna il conteggio dei "Visti di recente"
     if (!daPop) { try { if (history.state && history.state.scheda) history.back(); } catch (e) {} }
   }
   window.addEventListener('popstate', () => { if (SCHEDA_K) chiudiScheda(true); });
@@ -2160,6 +2262,7 @@
         <div class="scheda-info">
           <h2>${escHtml(g.nome)}</h2>
           <p class="scheda-meta">${escHtml(g.catalogo || '')}${g.codiceProdotto ? ' · Cod. ' + escHtml(g.codiceProdotto) : ''}</p>
+          <button class="scheda-cuore${ePreferito(gk) ? ' on' : ''}" onclick="togglePreferito('${escHtml(gk).replace(/'/g, '&#39;')}')">${ePreferito(gk) ? '♥ Nei preferiti' : '♡ Aggiungi ai preferiti'}</button>
           <div class="scheda-tags">${g.nuovo && !g.terminato ? '<span class="scheda-tag nuovo">🆕 Nuovo arrivo</span>' : ''}${g.tipo ? `<span class="scheda-tag">${escHtml(g.tipo)}</span>` : ''}${g.materiale ? `<span class="scheda-tag">🧵 ${escHtml(g.materiale)}</span>` : ''}</div>
           <div class="price">${priceHtml(g)}${PREZZI ? ' <span class="iva-label">+ IVA</span>' : ''}${packSize > 1 ? ` <span class="pack-label">📦 collo da ${packSize} pz</span>` : ''}${hasPresale ? ' <span class="presale-label">🕒 prevendita</span>' : ''}${saleUntilHtml(g)}</div>
           ${g.descrizione ? `<p class="scheda-descr">${escHtml(g.descrizione)}</p>` : ''}
