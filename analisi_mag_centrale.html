@@ -507,7 +507,9 @@
     // Lettera della colonna COLORE in ARCHIVIO. Vuota = ricerca automatica per intestazione (COLORE, COL, TINTA...)
     const BIGDATA_COL_COLORE = '';
     // Lettera della colonna DESCRIZIONE e del costo LISN. Vuote = ricerca automatica per intestazione
-    const BIGDATA_COL_DESCR = '';
+    // DESCRIZIONE: colonna W "DESCR" (es. "VESTAGLIA DONNA KF5222VLDC  KARELPIU 2SO11"). Fissata perché la ricerca
+    // automatica prendeva la colonna N "DESCR COLORE" (= "ASS") e le rettifiche finivano con descrizione "ASS".
+    const BIGDATA_COL_DESCR = 'W';
     const BIGDATA_COL_COSTO = '';
     const BIGDATA_RE_COLORE = /^(COLORE|COLORI|COLOR|COLOUR|COL\.?|TINTA|VARIANTE)$/i;
     const BIGDATA_RE_DESCR = /^DESCR/i;
