@@ -1817,7 +1817,7 @@
     const nome = g ? g.nome + (g.codiceProdotto ? ' (Cod. ' + g.codiceProdotto + ')' : '') : String(k);
     openShareDialog(link, nome, 'Guarda questo articolo nel nostro catalogo: ' + nome);
     const img = g ? ((g.immagini && g.immagini[0]) || g.immagine) : '';
-    if (img) preparaFoto(String(k), img, nome);
+    if (img) preparaFotoCondivisione(String(k), img, nome);
   }
 
   // ===== FOTO DEL PRODOTTO DA CONDIVIDERE =====
@@ -1830,7 +1830,7 @@
     if (SHARE_FOTO_URL) { try { URL.revokeObjectURL(SHARE_FOTO_URL); } catch (e) {} SHARE_FOTO_URL = ''; }
     document.getElementById('share-foto').hidden = true;
   }
-  async function preparaFoto(k, img, nome) {
+  async function preparaFotoCondivisione(k, img, nome) {
     SHARE_FOTO_K = k;
     const box = document.getElementById('share-foto'), msg = document.getElementById('share-foto-msg'), btn = document.getElementById('share-foto-btn');
     box.hidden = false;
