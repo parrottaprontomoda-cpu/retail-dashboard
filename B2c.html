@@ -1341,6 +1341,9 @@
     $('ig-share').hidden = true; $('ig-salva').hidden = true;
     $('v-ig').classList.add('show');
     traccia('instagram-apri', g.nome);
+    // Il link si copia ADESSO, durante il tocco: copiarlo dentro "Condividi" può far rifiutare la condivisione
+    // dal telefono (su alcuni Android copia e condivisione nello stesso tocco entrano in conflitto).
+    copiaTesto(linkProdotto(g, 'instagram'));
     const ck = chiaveIg(g);
     try {
       const st = STORIE[ck] || (STORIE[ck] = await creaStoria(g, igPrezzo()));
@@ -1362,10 +1365,17 @@
   }
   async function condividiInstagram() {
     const { g, st } = storiaAperta(); if (!st) return;
-    copiaTesto(linkProdotto(g, 'instagram'));   // pronto da incollare nello sticker Link
     traccia('condivisione-ig', g.nome);
+    // Solo l'immagine: Instagram rifiuta le condivisioni che contengono anche testo o link.
+    // Il link è già stato copiato all'apertura della finestra, pronto per lo sticker "Link".
     try { await navigator.share({ files: [st.file] }); avviso('🔗 Link già copiato: aggiungi lo sticker Link e incollalo', 5000); }
-    catch (e) { if (e && e.name === 'AbortError') return; avviso('Condivisione non riuscita: salva l\'immagine e caricala da Instagram', 5000); }
+    catch (e) {
+      const nome = (e && e.name) || 'errore';
+      if (nome === 'AbortError') return;
+      traccia('condivisione-ig-errore', nome + ' · ' + g.nome);
+      if (nome === 'NotAllowedError') avviso('Il telefono ha bloccato la condivisione: tocca di nuovo "Condividi su Instagram" (' + nome + ')', 6000);
+      else avviso('Condivisione non riuscita (' + nome + '): salva l\'immagine e caricala da Instagram', 6000);
+    }
   }
   function salvaStoria() {
     const { g, st } = storiaAperta(); if (!st) return;
