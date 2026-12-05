@@ -95,6 +95,25 @@
   .cr-griglia small { color: #888; font-weight: normal; }
   .cr-check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .cr-esito { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  /* ===== Proposte da Gestione immagini ===== */
+  #prop-badge { display: inline-block; margin-left: 6px; background: #d93025; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; line-height: 18px; font-weight: bold; vertical-align: 1px; }
+  #prop-badge[hidden] { display: none; }
+  .pr-testa { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 6px; }
+  .pr-testa h3 { margin: 0; font-size: 15px; }
+  .pr-testa button { border: 1px solid var(--border); background: #fff; border-radius: 16px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
+  .pr-lista { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; overflow: auto; padding-right: 2px; }
+  .pr-item { display: flex; gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: 12px; padding: 8px; background: #fff; }
+  .pr-item:hover { border-color: #c6dafc; background: #f8fbff; }
+  .pr-foto { width: 62px; height: 62px; border-radius: 9px; object-fit: cover; background: #f1f1f1; flex: none; cursor: pointer; }
+  .pr-testo { flex: 1; min-width: 0; cursor: pointer; }
+  .pr-titolo { font-weight: bold; font-size: 14px; }
+  .pr-desc { font-size: 12px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-meta { font-size: 11px; color: #888; margin-top: 2px; }
+  .pr-azioni { display: flex; flex-direction: column; gap: 5px; flex: none; }
+  .pr-azioni button { border: none; border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .pr-carica { background: var(--primary); color: #fff; }
+  .pr-ignora { background: #eee; color: #555; }
+  .pr-vuoto { font-size: 13px; color: #777; background: #fafafa; border: 1px dashed var(--border); border-radius: 10px; padding: 12px; }
   .cr-esito.err { color: #c62828; }
   .cr-esito.ok { color: #1b5e20; }
   .cr-piede { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
@@ -455,7 +474,7 @@
       <button id="report-btn" onclick="openReport()">📄 Strumento di Vendita (PDF)</button>
       <button id="stats-btn" onclick="openStats()">📊 Visite</button>
       <button id="import-btn" onclick="openImport()">📥 Importa ordine</button>
-      <button id="carico-btn" onclick="apriCarico()">＋ Carica prodotto</button>
+      <button id="carico-btn" onclick="apriCarico()">＋ Carica prodotto<span id="prop-badge" hidden></span></button>
       <button id="cart-btn" onclick="toggleCart(true)">🛒 <span id="cart-count">0</span></button>
     </div>
   </header>
@@ -597,6 +616,7 @@
         onkeydown="if (event.key === 'Enter') cercaCarico()">
       <button class="cr-btn" id="cr-cerca-btn" onclick="cercaCarico()">Cerca</button>
     </div>
+    <div id="cr-proposte"></div>
     <div id="cr-corpo"></div>
   </div>
 </div>
@@ -1002,7 +1022,80 @@
   function apriCarico(codice) {
     document.getElementById('carico-pop').classList.add('show');
     if (codice) { crEl('cr-codice').value = codice; cercaCarico(); }
-    else setTimeout(() => crEl('cr-codice').focus(), 50);
+    else {
+      // nessun codice: mostro gli ultimi prodotti di Gestione immagini non ancora nel catalogo
+      if (!crEl('cr-corpo').innerHTML.trim()) mostraProposte();
+      setTimeout(() => crEl('cr-codice').focus(), 50);
+    }
+  }
+
+  // ===== PROPOSTE DA GESTIONE IMMAGINI =====
+  // Gli ultimi prodotti fotografati in Gestione immagini che non sono ancora nel catalogo:
+  // un clic su "Carica" li cerca qui sotto (varianti da BIGDATA, foto già pronte).
+  let PROPOSTE = null, PROPOSTE_ERR = '';
+  async function caricaProposte() {
+    try {
+      const j = await (await fetch(API_URL + '?action=proposte&cli=' + encodeURIComponent(CLIENT_CODE) + '&_=' + Date.now(), { cache: 'no-store' })).json();
+      if (!j.ok) throw new Error(j.error || 'Risposta non valida');
+      PROPOSTE = j.proposte || []; PROPOSTE_ERR = '';
+    } catch (e) {
+      PROPOSTE = PROPOSTE || []; PROPOSTE_ERR = e.message === 'Failed to fetch' ? 'server non raggiungibile' : e.message;
+    }
+    aggiornaBadgeProposte();
+    if (crEl('carico-pop').classList.contains('show') && crEl('cr-proposte').dataset.aperte) disegnaProposte();
+  }
+  function aggiornaBadgeProposte() {
+    const b = crEl('prop-badge');
+    if (!b) return;
+    const n = (PROPOSTE || []).length;
+    b.hidden = !n;
+    b.textContent = n > 39 ? '40+' : n;
+    crEl('carico-btn').title = n ? n + ' prodotti fotografati in Gestione immagini non ancora nel catalogo' : '';
+  }
+  function mostraProposte() {
+    crEl('cr-corpo').innerHTML = '';
+    crEl('cr-proposte').dataset.aperte = '1';
+    disegnaProposte();
+    if (PROPOSTE === null) caricaProposte();
+  }
+  function nascondiProposte() {
+    const box = crEl('cr-proposte');
+    box.innerHTML = ''; delete box.dataset.aperte;
+  }
+  const dataBreve = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/); return m ? m[3] + '/' + m[2] + (m[4] ? ' ' + m[4] : '') : String(s || ''); };
+  function disegnaProposte() {
+    const box = crEl('cr-proposte');
+    let html = '<div class="pr-testa"><h3>📥 Da caricare: ultimi in Gestione immagini</h3><button type="button" onclick="PROPOSTE = null; disegnaProposte(); caricaProposte()">🔄 Aggiorna</button></div>';
+    if (PROPOSTE === null) html += '<p class="cr-info">⏳ Cerco gli ultimi prodotti fotografati…</p>';
+    else if (PROPOSTE_ERR && !PROPOSTE.length) html += '<div class="pr-vuoto">⚠️ Proposte non disponibili (' + escHtml(PROPOSTE_ERR) + '). Hai aggiunto il file Proposte.gs e pubblicato la nuova versione?</div>';
+    else if (!PROPOSTE.length) html += '<div class="pr-vuoto">✅ Tutti i prodotti fotografati in Gestione immagini sono già nel catalogo.</div>';
+    else html += '<div class="pr-lista">' + PROPOSTE.map((x, i) =>
+      '<div class="pr-item">' +
+        (x.foto[0] ? '<img class="pr-foto" src="' + escHtml(x.foto[0]) + '" alt="" loading="lazy" onclick="caricaProposta(' + i + ')">' : '<div class="pr-foto" onclick="caricaProposta(' + i + ')"></div>') +
+        '<div class="pr-testo" onclick="caricaProposta(' + i + ')">' +
+          '<div class="pr-titolo">' + escHtml(x.brand ? x.brand + ' · ' : '') + escHtml(x.cerca) + '</div>' +
+          (x.descrizione ? '<div class="pr-desc">' + escHtml(x.descrizione) + '</div>' : '') +
+          '<div class="pr-meta">📷 ' + x.nFoto + (x.nFoto === 1 ? ' foto' : ' foto') + (x.colori.length ? ' · ' + escHtml(x.colori.slice(0, 4).join(', ')) + (x.colori.length > 4 ? '…' : '') : '') +
+            (x.data ? ' · ' + escHtml(dataBreve(x.data)) : '') + '</div>' +
+        '</div>' +
+        '<div class="pr-azioni"><button type="button" class="pr-carica" onclick="caricaProposta(' + i + ')">Carica</button>' +
+          '<button type="button" class="pr-ignora" onclick="ignoraProposta(' + i + ')" title="Non proporlo più (es. prodotto solo B2C)">Ignora</button></div>' +
+      '</div>').join('') + '</div>';
+    box.innerHTML = html;
+  }
+  function caricaProposta(i) {
+    const x = PROPOSTE[i];
+    if (!x) return;
+    nascondiProposte();
+    crEl('cr-codice').value = x.cerca;
+    cercaCarico();
+  }
+  async function ignoraProposta(i) {
+    const x = PROPOSTE[i];
+    if (!x) return;
+    PROPOSTE.splice(i, 1);
+    disegnaProposte(); aggiornaBadgeProposte();
+    try { await fetch(API_URL + '?action=proposte&cli=' + encodeURIComponent(CLIENT_CODE) + '&ignora=' + encodeURIComponent(x.codice)); } catch (e) {}
   }
   function chiudiCarico() { document.getElementById('carico-pop').classList.remove('show'); }
   const crEl = id => document.getElementById(id);
@@ -1012,8 +1105,9 @@
 
   async function cercaCarico() {
     const q = crEl('cr-codice').value.trim();
-    if (!q) return;
+    if (!q) { mostraProposte(); return; }
     const corpo = crEl('cr-corpo'), btn = crEl('cr-cerca-btn');
+    nascondiProposte();
     btn.disabled = true; btn.textContent = 'Cerco…';
     corpo.innerHTML = '<p class="cr-info">⏳ Cerco il prodotto in BIGDATA, nel catalogo e le foto in Gestione immagini…</p>';
     try {
@@ -1368,6 +1462,7 @@
           '<br><small>Il catalogo si aggiorna da solo.</small>';
       }
       clearCache().then(loadProducts);
+      if (pz.nuove.length) caricaProposte();   // il prodotto appena caricato esce dalle proposte
     } catch (e) {
       es.className = 'cr-esito err'; es.textContent = e.message;
       aggiornaPulsanteCarico();
@@ -1559,6 +1654,7 @@
   function applyMode() {
     document.body.classList.toggle('vetrina-mode', !PREZZI);
     document.body.classList.toggle('admin-mode', !!(CLIENTE && CLIENTE.admin));
+    if (CLIENTE && CLIENTE.admin && PROPOSTE === null && !applyMode.proposteChieste) { applyMode.proposteChieste = true; caricaProposte(); }
     document.body.classList.toggle('cliente-mode', !!(CLIENTE && PREZZI && !CLIENTE.admin));
     document.getElementById('client-name').textContent = CLIENTE ? '· ' + CLIENTE.nome : '';
     if (!PREZZI) { CART = {}; toggleCart(false); }
