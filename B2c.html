@@ -1868,7 +1868,7 @@
       senzaFoto: false,
       campi: {
         // nome proposto: il codice della colonna D di ARCHIVIO (se il prodotto è già nel B2C resta il nome salvato)
-        nome: c.nome || v0.codiceD || (varianti.find(v => v.codiceD) || {}).codiceD || v0.nomeB2c || d.descrizione || v0.descr || '', descrizione: c.descrizione || v0.descrB2c || '', categoria: c.categoria || '', brand: c.brand || v0.brand || '',
+        nome: c.nome || v0.codiceD || (varianti.find(v => v.codiceD) || {}).codiceD || v0.nomeB2c || d.descrizione || v0.descr || '', descrizione: c.descrizione || d.descrizione || v0.descrB2c || '',   // prima la descrizione di Gestione immagini (più completa), poi BIGDATA categoria: c.categoria || '', brand: c.brand || v0.brand || '',
         tipo: c.tipo || d.tipo || '', materiale: c.materiale || d.materiale || '',
         prezzo: r ? Number(r.prezzo).toFixed(2).replace('.', ',') : prBd, sconto: r && r.sconto ? r.sconto : '', fino: r ? r.fino : '',
         nota: r ? (r.nota || '') : '', negozi: r ? (r.negozi || []) : [], abbinati: r ? (r.abbinati || []) : [], min30: r && r.min ? Number(r.min).toFixed(2).replace('.', ',') : '', attivo: r ? r.attivo : true, prevendita: !!c.prevendita
