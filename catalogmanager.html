@@ -1075,7 +1075,7 @@
         '<div class="pr-testo" onclick="caricaProposta(' + i + ')">' +
           '<div class="pr-titolo">' + escHtml(x.brand ? x.brand + ' · ' : '') + escHtml(x.cerca) + '</div>' +
           (x.descrizione ? '<div class="pr-desc">' + escHtml(x.descrizione) + '</div>' : '') +
-          '<div class="pr-meta">📷 ' + x.nFoto + (x.nFoto === 1 ? ' foto' : ' foto') + (x.colori.length ? ' · ' + escHtml(x.colori.slice(0, 4).join(', ')) + (x.colori.length > 4 ? '…' : '') : '') +
+          '<div class="pr-meta">' + (x.categoria ? escHtml(x.categoria + (x.sottocategoria ? ' › ' + x.sottocategoria : '')) + ' · ' : '') + '📷 ' + x.nFoto + ' foto' + (x.colori.length ? ' · ' + escHtml(x.colori.slice(0, 4).join(', ')) + (x.colori.length > 4 ? '…' : '') : '') +
             (x.data ? ' · ' + escHtml(dataBreve(x.data)) : '') + '</div>' +
         '</div>' +
         '<div class="pr-azioni"><button type="button" class="pr-carica" onclick="caricaProposta(' + i + ')">Carica</button>' +
