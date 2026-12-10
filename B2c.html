@@ -75,6 +75,11 @@
   /* ---------- finestra prodotto e carrello ---------- */
   .velo { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: none; align-items: flex-end; justify-content: center; }
   .velo.show { display: flex; }
+  /* scelta del negozio a cui scrivere su WhatsApp (link senza ?negozio=) */
+  #v-scegli-neg { z-index: 60; }
+  .sn-lista { display: grid; gap: 8px; margin-top: 10px; }
+  .sn-lista button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 2px solid #25D366; background: #fff; border-radius: 12px; padding: 12px 14px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; text-align: left; }
+  .sn-lista button small { font-weight: 700; color: #16a34a; font-size: 12px; }
   .foglio { background: #fff; width: 100%; max-width: 760px; max-height: 94vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
   @media (min-width: 700px) { .velo { align-items: center; padding: 20px; } .foglio { border-radius: 18px; max-height: 92vh; } }
   .foglio .x { position: absolute; top: 10px; right: 10px; z-index: 3; width: 36px; height: 36px; border: none; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 22px; cursor: pointer; }
@@ -467,9 +472,19 @@
   const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
   const WHATSAPP = '39096421546';   // numero generale (usato se il negozio non ha un numero suo)
   // Numero WhatsApp a cui va l'ordine: quello del punto di ritiro scelto; per la spedizione, quello del negozio del link (se c'è)
+  // Senza negozio nel link (spedizione da Facebook, Instagram…) scrive al negozio dove si trova la merce del carrello,
+  // poi all'ultimo negozio scelto dal cliente, poi al primo negozio con WhatsApp: l'ufficio solo se nessun negozio ha un numero.
+  const NEG_SCELTO_KEY = 'b2c_neg_wa';
   function numeroWhatsApp(luogo) {
-    const l = CONFIG.negozi || [];
-    const n = (MODO === 'RITIRO' ? l.find(x => x.nome === luogo) : l.find(x => x.nome === NEG));
+    const l = (CONFIG.negozi || []).filter(x => x.wa);
+    const trova = nome => l.find(x => x.nome === nome);
+    let n = MODO === 'RITIRO' ? trova(luogo) : trova(NEG);
+    if (!n) {
+      const conta = {};
+      Object.keys(CART).forEach(id => { const x = VAR[id]; if (x) (x.g.negozi || []).forEach(nm => { conta[nm] = (conta[nm] || 0) + CART[id]; }); });
+      const migliore = Object.keys(conta).filter(trova).sort((a, b) => conta[b] - conta[a])[0];
+      n = trova(migliore) || trova(lsGet(NEG_SCELTO_KEY)) || l[0];
+    }
     return (n && n.wa) || WHATSAPP;
   }
   // Modi di pagamento mostrati al cliente. I loghi sono immagini: scrivi qui l'indirizzo (URL) del file del logo
@@ -1228,8 +1243,34 @@
       (sel ? `Taglia: ${sel}\n` : `Che taglie e colori avete disponibili?\n`) +
       (NEG ? `Negozio: ${NEG}\n` : '') +
       `\n${linkProdotto(g, 'wa-ordina')}`;
-    traccia('whatsapp-prodotto', g.nome);
-    window.open('https://wa.me/' + numeroWhatsApp(NEG) + '?text=' + encodeURIComponent(testo), '_blank');
+    const negozi = (CONFIG.negozi || []).filter(x => x.wa);
+    const invia = nome => {
+      const n = negozi.find(x => x.nome === nome);
+      const t = NEG || !nome ? testo : testo.replace('\n\n' + linkProdotto(g, 'wa-ordina'), '\nNegozio: ' + nome + '\n\n' + linkProdotto(g, 'wa-ordina'));
+      traccia('whatsapp-prodotto', g.nome);
+      window.open('https://wa.me/' + ((n && n.wa) || WHATSAPP) + '?text=' + encodeURIComponent(t), '_blank');
+    };
+    if (NEG && negozi.some(x => x.nome === NEG)) { invia(NEG); return; }
+    if (negozi.length <= 1) { invia(negozi[0] ? negozi[0].nome : ''); return; }
+    sceltaNegozioWA(g, nome => { lsSet(NEG_SCELTO_KEY, nome); invia(nome); });
+  }
+  // Finestra "A quale negozio vuoi scrivere?": prima i negozi dove l'articolo è disponibile, poi l'ultimo scelto
+  function sceltaNegozioWA(g, fatto) {
+    const ultimo = lsGet(NEG_SCELTO_KEY);
+    const lista = (CONFIG.negozi || []).filter(x => x.wa).map(x => ({ nome: x.nome, qui: g.negozi.indexOf(x.nome) >= 0 }))
+      .sort((a, b) => (b.qui - a.qui) || ((b.nome === ultimo) - (a.nome === ultimo)));
+    let v = $('v-scegli-neg');
+    if (!v) {
+      v = document.createElement('div'); v.id = 'v-scegli-neg'; v.className = 'velo';
+      v.addEventListener('click', e => { if (e.target === v || e.target.closest('.x')) v.classList.remove('show'); });
+      document.body.appendChild(v);
+    }
+    v.innerHTML = `<div class="foglio"><button class="x" aria-label="Chiudi">×</button><div class="scorri">
+      <h2 style="margin:0 40px 4px 0">💬 A quale negozio vuoi scrivere?</h2>
+      <p style="margin:0;color:var(--mute);font-size:13px">Ti risponde direttamente il punto vendita su WhatsApp.</p>
+      <div class="sn-lista">${lista.map(n => `<button data-sn="${esc(n.nome)}"><span>🏪 ${esc(n.nome)}</span>${n.qui ? '<small>disponibile qui</small>' : ''}</button>`).join('')}</div></div></div>`;
+    v.querySelectorAll('[data-sn]').forEach(b => b.addEventListener('click', () => { v.classList.remove('show'); fatto(b.dataset.sn); }));
+    v.classList.add('show');
   }
 
   // ===== CONDIVISIONE SU WHATSAPP =====
