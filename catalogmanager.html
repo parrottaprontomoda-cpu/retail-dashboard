@@ -542,6 +542,73 @@
   #crm-msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--dark); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; z-index: 90; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 92vw; text-align: center; }
   #crm-msg.show { opacity: 1; }
   @media (max-width: 600px) { .crm-lista { grid-template-columns: 1fr; } .crm-tabs { margin-left: 0; } .crm-box { padding: 10px !important; } }
+
+  /* ===== 📦 I MIEI ORDINI (dashboard del cliente) ===== */
+  #ordini-btn { display: none; background: #fff; color: var(--dark); }
+  body.cliente-mode #ordini-btn { display: inline-block; }
+  .mo-box { max-width: 920px !important; max-height: 94vh; padding: 14px !important; }
+  .mo-head { display: flex; align-items: center; gap: 10px; }
+  .mo-head strong { font-size: 17px; }
+  .mo-head .mo-x { margin-left: auto; border: none; background: #f0f0f0; border-radius: 50%; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+  .mo-scroll { max-height: calc(94vh - 120px); overflow: auto; }
+  .mo-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+  .mo-kpi div { background: #f6f7f9; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+  .mo-kpi b { display: block; font-size: 20px; }
+  .mo-kpi span { font-size: 11px; color: #666; }
+  .mo-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fff; cursor: pointer; transition: box-shadow .15s; }
+  .mo-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+  .mo-r1 { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .mo-cod { font-weight: bold; font-size: 14px; }
+  .mo-cod small { display: block; font-weight: normal; color: #777; font-size: 12px; margin-top: 2px; }
+  .mo-stato { font-size: 12px; font-weight: bold; padding: 4px 10px; border-radius: 14px; white-space: nowrap; }
+  .st-NUOVO, .st-INVIATO { background: #e3f2fd; color: #0d47a1; }
+  .st-IN-LAVORAZIONE, .st-ORDINATO { background: #fff3e0; color: #e65100; }
+  .st-IN-CONSEGNA { background: #ede7f6; color: #4527a0; }
+  .st-CONSEGNATO { background: #e8f5e9; color: #1b5e20; }
+  .st-ANNULLATO { background: #ffebee; color: #b71c1c; }
+  .st-VARIAZIONE { background: #fff8e1; color: #8d6e00; }
+  .mo-thumbs { display: flex; gap: 6px; margin: 10px 0; overflow-x: auto; }
+  .mo-thumbs .mo-th { flex: 0 0 64px; height: 64px; border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #888; font-weight: bold; }
+  .mo-th img { width: 100%; height: 100%; object-fit: contain; }
+  .mo-r3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #555; flex-wrap: wrap; }
+  .mo-r3 b { color: var(--dark); font-size: 15px; }
+  .mo-vai { font-weight: bold; color: var(--mat); }
+  .mo-back { border: 1px solid var(--border); background: #fff; border-radius: 18px; padding: 7px 12px; font-weight: bold; cursor: pointer; font-size: 13px; }
+  .mo-steps { display: flex; margin: 12px 0 14px; }
+  .mo-step { flex: 1; text-align: center; font-size: 11px; color: #aaa; position: relative; padding-top: 26px; }
+  .mo-step::before { content: ''; position: absolute; top: 8px; left: 0; right: 0; height: 4px; background: #e6e6e6; }
+  .mo-step::after { content: ''; position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: 16px; height: 16px; border-radius: 50%; background: #e6e6e6; border: 2px solid #fff; }
+  .mo-step.ok { color: var(--dark); font-weight: bold; }
+  .mo-step.ok::before, .mo-step.ok::after { background: var(--primary); }
+  .mo-step.ora::after { box-shadow: 0 0 0 4px rgba(37,211,102,.3); }
+  .mo-avviso { font-size: 13px; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; background: #fff8e1; border: 1px solid #ffe082; }
+  .mo-riga { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid #f0f0f0; padding: 8px 0; }
+  .mo-riga.annullata { opacity: .5; }
+  .mo-riga.annullata .mo-rt b { text-decoration: line-through; }
+  .mo-riga .mo-th { flex: 0 0 64px; height: 64px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 22px; }
+  .mo-ri { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; }
+  .mo-ri b { display: block; }
+  .mo-ri small { color: #777; }
+  .mo-chip { display: inline-block; font-size: 11px; font-weight: bold; padding: 1px 7px; border-radius: 10px; margin-right: 4px; }
+  .mo-rt { text-align: right; font-size: 13px; white-space: nowrap; }
+  .mo-rt b { display: block; font-size: 15px; }
+  .mo-rt small { color: #777; }
+  .mo-tot { margin-top: 12px; margin-left: auto; max-width: 320px; font-size: 14px; }
+  .mo-tot div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .mo-tot .grande { font-size: 18px; font-weight: bold; border-top: 2px solid var(--dark); margin-top: 4px; padding-top: 6px; }
+  .mo-az { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .mo-az button { border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 10px 14px; font-weight: bold; cursor: pointer; font-size: 13px; }
+  .mo-az .mo-pri { background: var(--primary); color: #fff; border-color: var(--primary); flex: 1; }
+  .mo-vuoto { text-align: center; color: #888; padding: 30px 10px; font-size: 14px; }
+  @media (max-width: 600px) { .mo-box { padding: 10px !important; } .mo-riga .mo-th { flex-basis: 52px; height: 52px; } }
+  @media print {
+    body.mo-stampa > *:not(#mo-overlay) { display: none !important; }
+    body.mo-stampa { padding: 0 !important; background: #fff; }
+    body.mo-stampa #mo-overlay { position: static; display: block; background: none; padding: 0; }
+    body.mo-stampa .mo-box { max-width: none !important; max-height: none; box-shadow: none; }
+    body.mo-stampa .mo-scroll { max-height: none; overflow: visible; }
+    body.mo-stampa .mo-noprint { display: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -554,6 +621,7 @@
       <button id="stats-btn" onclick="openStats()">📊 Visite &amp; Marketing</button>
       <button id="import-btn" onclick="openImport()">📥 Importa ordine</button>
       <button id="carico-btn" onclick="apriCarico()">＋ Carica prodotto<span id="prop-badge" hidden></span></button>
+      <button id="ordini-btn" onclick="apriMieiOrdini()">📦 I miei ordini</button>
       <button id="cart-btn" onclick="toggleCart(true)">🛒 <span id="cart-count">0</span></button>
     </div>
   </header>
@@ -663,6 +731,14 @@
   </div>
 </div>
 <div id="crm-msg"></div>
+
+<!-- 📦 I MIEI ORDINI: dashboard del cliente con il link personale -->
+<div id="mo-overlay" class="share-overlay" onclick="chiudiMieiOrdini()">
+  <div class="share-box mo-box" onclick="event.stopPropagation()">
+    <div class="mo-head"><strong id="mo-titolo">📦 I miei ordini</strong><button class="mo-x mo-noprint" onclick="chiudiMieiOrdini()">✕</button></div>
+    <div id="mo-body" class="mo-scroll"></div>
+  </div>
+</div>
 
 <div id="report-container">
   <div id="report-actions">
@@ -2628,6 +2704,7 @@
   window.addEventListener('popstate', () => { if (SCHEDA_K) chiudiScheda(true); });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && SCHEDA_K && !document.getElementById('lightbox').classList.contains('show')) chiudiScheda();
+    else if (e.key === 'Escape' && document.getElementById('mo-overlay').classList.contains('show')) chiudiMieiOrdini();
   });
   function vaiAlCarrello() { chiudiScheda(); toggleCart(true); }
 
@@ -2998,6 +3075,7 @@
     msg += `\n*Totale: € ${total.toFixed(2)} + IVA*`;
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
     salvaOrdine(ordine, righe);
+    salvaOrdineLocale(ordine, righe);
 
     CART = {};
     CART_EXTRA = { note: '', consegna: '' };
@@ -3005,6 +3083,198 @@
     renderGrid();
     renderCart();
     toggleCart(false);
+    setTimeout(() => avviso('✅ Ordine ' + ordine + ' inviato: lo ritrovi in 📦 I miei ordini'), 600);
+  }
+
+  // ===== 📦 I MIEI ORDINI (dashboard del cliente) =====
+  // Il cliente con il link personale vede i suoi ordini (foglio ORDINI_CATALOGO, via Marketing.gs):
+  // miniature dei prodotti, stato dell'ordine come in Gestione Ordini, riepilogo con imponibile, IVA e totale.
+  // L'ordine appena inviato compare subito come "Inviato" (copia sul telefono) finché il foglio non lo registra.
+  const MO_KEY = () => 'catalogo_ordini_inviati_' + (CLIENT_CODE || 'pubblico');
+  const MO_STATI = {
+    INVIATO: '📤 Inviato', NUOVO: '📥 Ricevuto', 'IN LAVORAZIONE': '⚙️ In preparazione', ORDINATO: '🏭 Ordinato al fornitore',
+    'IN CONSEGNA': '🚚 In consegna', CONSEGNATO: '✅ Consegnato', ANNULLATO: '❌ Annullato', VARIAZIONE: '✏️ Con variazioni'
+  };
+  let MO = null, MO_APERTO = null;
+
+  const moEur = n => '€ ' + (Number(n) || 0).toFixed(2).replace('.', ',');
+  const moStCls = s => 'st-' + String(s || 'NUOVO').replace(/\s+/g, '-');
+  function moData(t) {
+    if (!t) return '';
+    const d = new Date(t);
+    return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Copia sul telefono dell'ordine appena inviato (resta al massimo 7 giorni)
+  function salvaOrdineLocale(codice, righe) {
+    try {
+      const a = JSON.parse(localStorage.getItem(MO_KEY()) || '[]').filter(o => Date.now() - o.t < 7 * 86400000 && o.codice !== codice);
+      a.unshift({ codice: codice, t: Date.now(), righe: righe });
+      localStorage.setItem(MO_KEY(), JSON.stringify(a.slice(0, 15)));
+    } catch (e) {}
+  }
+  function ordiniLocali() {
+    try { return JSON.parse(localStorage.getItem(MO_KEY()) || '[]').filter(o => Date.now() - o.t < 7 * 86400000); } catch (e) { return []; }
+  }
+
+  // Prodotto del catalogo per una riga d'ordine (dall'EAN, altrimenti dal codice prodotto)
+  function moProdotto(r) {
+    const ean = String(r.ean || '').trim();
+    return (ean && PRODUCTS.find(p => String(p.id) === ean)) ||
+           (r.codiceProdotto && PRODUCTS.find(p => String(p.codiceProdotto || '').toUpperCase() === String(r.codiceProdotto).toUpperCase())) || null;
+  }
+
+  function apriMieiOrdini() {
+    if (!CLIENT_CODE) return;
+    MO_APERTO = null;
+    document.getElementById('mo-overlay').classList.add('show');
+    document.getElementById('mo-titolo').textContent = '📦 I miei ordini';
+    document.getElementById('mo-body').innerHTML = '<p class="mo-vuoto">Carico i tuoi ordini...</p>';
+    fetch(API_URL + '?action=mieiordini&cli=' + encodeURIComponent(CLIENT_CODE))
+      .then(r => r.json())
+      .then(d => {
+        if (!d || !d.ok) throw new Error((d && d.error) || 'Risposta non valida');
+        const dalServer = new Set(d.ordini.map(o => o.codice));
+        // ordini appena inviati e non ancora registrati nel foglio
+        const locali = ordiniLocali().filter(o => !dalServer.has(o.codice)).map(o => {
+          const righe = o.righe.map(r => {
+            const p = PRODUCTS.find(x => String(x.id) === String(r.ean));
+            return { ean: r.ean, codiceProdotto: p ? p.codiceProdotto : '', articolo: r.nome, misura: p ? p.misura : '', colore: p ? p.colore : (r.variante || ''),
+                     pezzi: r.pezzi, prezzo: r.prezzo, sconto: 0, totale: Math.round(r.pezzi * r.prezzo * 100) / 100, prevendita: !!r.prevendita, stato: 'INVIATO', consegna: '' };
+          });
+          return { codice: o.codice, t: o.t, stato: 'INVIATO', righe: righe, pezzi: righe.reduce((s, r) => s + r.pezzi, 0),
+                   imponibile: Math.round(righe.reduce((s, r) => s + r.totale, 0) * 100) / 100, locale: true };
+        });
+        MO = locali.concat(d.ordini).sort((a, b) => b.t - a.t);
+        renderMieiOrdini();
+      })
+      .catch(err => { document.getElementById('mo-body').innerHTML = '<p class="mo-vuoto">Non riesco a leggere i tuoi ordini: ' + escHtml(err.message) + '</p>'; });
+  }
+  function chiudiMieiOrdini() { document.getElementById('mo-overlay').classList.remove('show'); }
+
+  function moThumb(r, cls) {
+    const p = moProdotto(r);
+    const img = p && p.immagine;
+    return '<div class="' + (cls || 'mo-th') + '" title="' + escHtml((r.articolo || '') + ' ' + [r.misura, r.colore].filter(Boolean).join(' / ')) + '">' +
+      (img ? '<img loading="lazy" src="' + escHtml(img) + '" alt="">' : '👕') + '</div>';
+  }
+
+  function renderMieiOrdini() {
+    const box = document.getElementById('mo-body');
+    document.getElementById('mo-titolo').textContent = '📦 I miei ordini';
+    if (!MO.length) {
+      box.innerHTML = '<p class="mo-vuoto">Non hai ancora ordini dal catalogo.<br>Quando ordini, qui ritrovi ogni ordine con foto, quantità e stato della consegna.</p>';
+      return;
+    }
+    const inCorso = MO.filter(o => ['CONSEGNATO', 'ANNULLATO'].indexOf(o.stato) < 0).length;
+    const anno = new Date().getFullYear();
+    const speso = MO.filter(o => new Date(o.t).getFullYear() === anno && o.stato !== 'ANNULLATO').reduce((s, o) => s + o.imponibile, 0);
+    let h = '<div class="mo-kpi">' +
+      '<div><b>' + MO.length + '</b><span>ordini</span></div>' +
+      '<div><b>' + inCorso + '</b><span>in corso</span></div>' +
+      '<div><b>' + MO.filter(o => o.stato === 'CONSEGNATO').length + '</b><span>consegnati</span></div>' +
+      '<div><b>' + moEur(speso) + '</b><span>ordinato nel ' + anno + ' (+ IVA)</span></div></div>';
+    h += MO.map((o, i) => {
+      const thumbs = o.righe.filter(r => r.stato !== 'ANNULLATO');
+      const vis = (thumbs.length ? thumbs : o.righe).slice(0, 8).map(r => moThumb(r)).join('');
+      const extra = o.righe.length > 8 ? '<div class="mo-th">+' + (o.righe.length - 8) + '</div>' : '';
+      return '<div class="mo-card" onclick="apriOrdine(' + i + ')">' +
+        '<div class="mo-r1"><div class="mo-cod">Ordine ' + escHtml(o.codice) + '<small>' + moData(o.t) + '</small></div>' +
+        '<span class="mo-stato ' + moStCls(o.stato) + '">' + (MO_STATI[o.stato] || escHtml(o.stato)) + '</span></div>' +
+        '<div class="mo-thumbs">' + vis + extra + '</div>' +
+        '<div class="mo-r3"><span>' + o.righe.length + (o.righe.length === 1 ? ' articolo' : ' articoli') + ' · ' + o.pezzi + ' pezzi</span>' +
+        '<span><b>' + moEur(o.imponibile) + '</b> + IVA</span><span class="mo-vai">Dettaglio ›</span></div></div>';
+    }).join('');
+    box.innerHTML = h;
+    box.scrollTop = 0;
+  }
+
+  function apriOrdine(i) {
+    const o = MO[i];
+    if (!o) return;
+    MO_APERTO = i;
+    document.getElementById('mo-titolo').textContent = '📦 Ordine ' + o.codice;
+    const st = o.stato;
+    // avanzamento: Inviato/Ricevuto → In preparazione → In consegna → Consegnato
+    const passi = ['Ricevuto', 'In preparazione', 'In consegna', 'Consegnato'];
+    const livello = { INVIATO: 0, NUOVO: 0, 'IN LAVORAZIONE': 1, ORDINATO: 1, VARIAZIONE: 1, 'IN CONSEGNA': 2, CONSEGNATO: 3 }[st];
+    const steps = st === 'ANNULLATO' ? '' : '<div class="mo-steps">' + passi.map((p, k) =>
+      '<div class="mo-step' + (k <= livello ? ' ok' : '') + (k === livello ? ' ora' : '') + '">' + p + '</div>').join('') + '</div>';
+    const avvisi = [];
+    if (o.locale) avvisi.push('📤 Ordine inviato su WhatsApp: in pochi minuti viene registrato e qui vedrai lo stato aggiornato.');
+    if (st === 'VARIAZIONE') avvisi.push('✏️ Ci sono variazioni su alcuni articoli: ti contatteremo per confermarle.');
+    if (o.righe.some(r => r.prevendita && r.stato !== 'CONSEGNATO' && r.stato !== 'ANNULLATO')) avvisi.push('🏭 Alcuni articoli sono in prevendita: arrivano appena il fornitore li consegna.');
+    const consegne = [...new Set(o.righe.map(r => r.consegna).filter(Boolean))];
+    if (consegne.length) avvisi.push('🚚 Consegna: ' + consegne.join(', '));
+    const valide = o.righe.filter(r => r.stato !== 'ANNULLATO');
+    const imp = valide.reduce((s, r) => s + r.totale, 0);
+    const iva = imp * (DIVISORE_IVA - 1);
+    let h = '<button class="mo-back mo-noprint" onclick="renderMieiOrdini()">‹ Tutti gli ordini</button>' +
+      '<div class="mo-r1" style="margin-top:10px"><div class="mo-cod">Ordine ' + escHtml(o.codice) + '<small>' + moData(o.t) + (CLIENTE ? ' · ' + escHtml(CLIENTE.nome) : '') + '</small></div>' +
+      '<span class="mo-stato ' + moStCls(st) + '">' + (MO_STATI[st] || escHtml(st)) + '</span></div>' + steps +
+      avvisi.map(a => '<div class="mo-avviso">' + escHtml(a) + '</div>').join('');
+    h += o.righe.map(r => {
+      const p = moProdotto(r);
+      const nome = (p && p.nome) || r.articolo || r.codiceProdotto || 'Articolo';
+      const k = p ? String(p.codiceProdotto || p.id) : '';
+      return '<div class="mo-riga' + (r.stato === 'ANNULLATO' ? ' annullata' : '') + '">' +
+        (k ? '<div onclick="chiudiMieiOrdini();apriScheda(\'' + escHtml(k).replace(/'/g, '') + '\')" title="Apri la scheda del prodotto">' + moThumb(r) + '</div>' : moThumb(r)) +
+        '<div class="mo-ri"><b>' + escHtml(nome) + '</b>' +
+          '<small>' + escHtml([r.codiceProdotto && 'Cod. ' + r.codiceProdotto, [r.misura, r.colore].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')) + '</small><br>' +
+          '<span class="mo-chip ' + moStCls(r.stato) + '">' + (MO_STATI[r.stato] || escHtml(r.stato)) + '</span>' +
+          (r.prevendita ? '<span class="mo-chip st-ORDINATO">PREVENDITA</span>' : '') +
+          (r.consegna ? '<small>consegna ' + escHtml(r.consegna) + '</small>' : '') + '</div>' +
+        '<div class="mo-rt"><small>' + r.pezzi + ' pz × ' + moEur(r.prezzo) + (r.sconto > 0 ? ' (−' + r.sconto + '%)' : '') + '</small><b>' + moEur(r.totale) + '</b></div></div>';
+    }).join('');
+    h += '<div class="mo-tot">' +
+      '<div><span>Articoli</span><span>' + valide.length + ' · ' + valide.reduce((s, r) => s + r.pezzi, 0) + ' pezzi</span></div>' +
+      '<div><span>Imponibile</span><span>' + moEur(imp) + '</span></div>' +
+      '<div><span>IVA ' + Math.round((DIVISORE_IVA - 1) * 100) + '%</span><span>' + moEur(iva) + '</span></div>' +
+      '<div class="grande"><span>Totale</span><span>' + moEur(imp + iva) + '</span></div></div>';
+    h += '<div class="mo-az mo-noprint">' +
+      '<button class="mo-pri" onclick="riordina(' + i + ')">🔁 Riordina questi articoli</button>' +
+      '<button onclick="stampaOrdine()">🖨️ Stampa / PDF</button>' +
+      '<button onclick="chiediInfoOrdine(' + i + ')">💬 Chiedi info</button></div>';
+    const box = document.getElementById('mo-body');
+    box.innerHTML = h;
+    box.scrollTop = 0;
+  }
+
+  // Rimette nel carrello gli articoli dell'ordine ancora disponibili (in colli, rispettando la giacenza)
+  function riordina(i) {
+    const o = MO[i];
+    if (!o || !PREZZI) return;
+    let messi = 0;
+    const mancanti = [];
+    o.righe.filter(r => r.stato !== 'ANNULLATO').forEach(r => {
+      const p = PRODUCTS.find(x => String(x.id) === String(r.ean));
+      if (!p || !p.disponibile) { mancanti.push((r.articolo || r.codiceProdotto) + ' ' + [r.misura, r.colore].filter(Boolean).join('/')); return; }
+      const colli = Math.max(1, Math.round((Number(r.pezzi) || 0) / colloQty(p)));
+      const prima = CART[p.id] ? CART[p.id].qty : 0;
+      const ris = setQty(p.id, prima + colli);
+      if (ris && ris.n > prima) messi++;
+    });
+    renderGrid();
+    renderCart();
+    if (!messi) return alert('Gli articoli di questo ordine non sono più disponibili.');
+    chiudiMieiOrdini();
+    toggleCart(true);
+    avviso('🔁 ' + messi + (messi === 1 ? ' articolo rimesso' : ' articoli rimessi') + ' nel carrello' + (mancanti.length ? ' · ' + mancanti.length + ' non più disponibili' : ''));
+  }
+
+  function stampaOrdine() {
+    document.body.classList.add('mo-stampa');
+    const fine = () => { document.body.classList.remove('mo-stampa'); window.removeEventListener('afterprint', fine); };
+    window.addEventListener('afterprint', fine);
+    window.print();
+    setTimeout(fine, 1500);
+  }
+
+  function chiediInfoOrdine(i) {
+    const o = MO[i];
+    if (!o) return;
+    const msg = 'Ciao! Vorrei informazioni sul mio ordine ' + o.codice + ' del ' + moData(o.t) + (CLIENTE ? ' (' + CLIENTE.nome + ')' : '') + '.';
+    window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
   // ===== REPORT =====
