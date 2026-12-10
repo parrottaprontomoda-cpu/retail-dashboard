@@ -463,6 +463,85 @@
   .stats-table th { font-size: 11px; color: #888; text-transform: uppercase; }
   .stats-table td.num, .stats-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .share-close { background: #e0e0e0; color: var(--dark); border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+  /* ===== 📊 VISITE E MARKETING (solo ADMIN) ===== */
+  .crm-box { max-width: 1180px !important; max-height: 94vh; padding: 14px !important; }
+  .share-box input[type=checkbox] { width: auto; padding: 0; }
+  .crm-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .crm-tabs { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .crm-tab { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 7px 12px; font-weight: bold; font-size: 13px; cursor: pointer; }
+  .crm-tab.on { background: var(--dark); color: #fff; border-color: var(--dark); }
+  .crm-ricarica { border: none; background: #f0f0f0; border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 15px; }
+  .crm-scroll { max-height: calc(94vh - 140px); overflow: auto; }
+  .crm-vuoto { color: #888; text-align: center; padding: 20px; font-size: 13px; }
+  .crm-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+  .crm-kpi div { background: linear-gradient(135deg, #1c1c1c, #3d3d3d); color: #fff; border-radius: 10px; padding: 10px; text-align: center; }
+  .crm-kpi b { display: block; font-size: 22px; }
+  .crm-kpi span { font-size: 11px; opacity: .85; }
+  .crm-filtri { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .crm-f { border: 1px solid var(--border); background: #fff; border-radius: 18px; padding: 6px 11px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .crm-f.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .crm-f small { opacity: .7; }
+  .crm-barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .crm-barra input, .crm-barra select { border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 13px; }
+  .share-box .crm-barra #crm-cerca { flex: 1; min-width: 160px; width: auto; }
+  .crm-tutti { font-size: 12px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .crm-bulk, .crm-send { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: bold; cursor: pointer; }
+  .crm-bulk:disabled { opacity: .45; cursor: default; }
+  .crm-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .crm-card { border: 1px solid var(--border); border-left: 5px solid #bbb; border-radius: 10px; padding: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .crm-card.lv-caldo { border-left-color: #e53935; background: linear-gradient(90deg, #fff4f4, #fff 45%); }
+  .crm-card.lv-tiepido { border-left-color: #fb8c00; }
+  .crm-card.lv-freddo { border-left-color: #42a5f5; }
+  .crm-card.sel { box-shadow: 0 0 0 2px var(--primary); }
+  .crm-top { display: flex; gap: 8px; align-items: flex-start; }
+  .share-box .crm-chk { width: 20px; height: 20px; margin-top: 2px; flex: 0 0 20px; }
+  .crm-nome { flex: 1; font-weight: bold; font-size: 14px; line-height: 1.2; }
+  .crm-nome small { display: block; font-weight: normal; color: #777; font-size: 11px; margin-top: 2px; }
+  .crm-score { font-size: 11px; font-weight: bold; text-align: right; white-space: nowrap; }
+  .crm-score b { display: block; font-size: 20px; }
+  .crm-meta { font-size: 12px; color: #555; line-height: 1.45; }
+  .crm-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .crm-chip { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: #f1f1f1; }
+  .crm-chip.oi { background: #ede7f6; color: #4527a0; font-weight: bold; }
+  .crm-chip.int { background: #e3f2fd; color: #0d47a1; }
+  .crm-chip.ko { background: #ffebee; color: #c62828; font-weight: bold; }
+  .crm-chip.muted { color: #999; }
+  .crm-thumbs { display: flex; gap: 5px; overflow-x: auto; }
+  .crm-th { position: relative; flex: 0 0 52px; height: 52px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #fff; }
+  .crm-th img { width: 100%; height: 100%; object-fit: contain; }
+  .crm-th.carr { border: 2px solid #e53935; }
+  .crm-th i { position: absolute; right: 1px; bottom: 1px; font-style: normal; font-size: 10px; background: rgba(0,0,0,.65); color: #fff; border-radius: 4px; padding: 0 3px; }
+  .crm-cont { font-size: 11px; color: #2e7d32; background: #f1f8e9; border-radius: 6px; padding: 4px 6px; }
+  .crm-cont.recente { color: #8d6e00; background: #fff8e1; }
+  .crm-az { display: flex; gap: 5px; flex-wrap: wrap; margin-top: auto; }
+  .crm-az button { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 7px 9px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .crm-az .crm-wa { background: var(--primary); color: #fff; border-color: var(--primary); }
+  #crm-pop { z-index: 70; }
+  .crm-ed { max-width: 720px !important; max-height: 94vh; overflow: auto; gap: 8px !important; }
+  .crm-coda { margin-left: auto; font-size: 12px; color: #777; }
+  .crm-avv { font-size: 12px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px; padding: 6px 8px; }
+  .crm-avv.info { background: #ede7f6; border-color: #d1c4e9; }
+  .crm-tel { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .share-box .crm-tel #crm-ed-tel { flex: 1; min-width: 160px; width: auto; }
+  .crm-lbl { font-size: 12px; font-weight: bold; color: #555; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .share-box .crm-lbl input { flex: 1; min-width: 150px; width: auto; padding: 6px 8px; }
+  .crm-prod { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; max-height: 230px; overflow: auto; }
+  .crm-pr { display: flex; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 4px; cursor: pointer; background: #fff; }
+  .crm-pr.on { border-color: var(--primary); background: #effcf3; }
+  .crm-pr img { width: 44px; height: 44px; object-fit: contain; flex: 0 0 44px; }
+  .crm-pr-t { flex: 1; min-width: 0; font-size: 11px; line-height: 1.25; }
+  .crm-pr-t b, .crm-pr-t small, .crm-pr-t em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crm-pr-t em { color: #888; font-style: normal; }
+  .crm-pr-ok { font-weight: bold; width: 22px; height: 22px; border-radius: 50%; background: #eee; display: flex; align-items: center; justify-content: center; flex: 0 0 22px; }
+  .crm-pr.on .crm-pr-ok { background: var(--primary); color: #fff; }
+  #crm-ed-testo { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 13px; font-family: inherit; resize: vertical; box-sizing: border-box; }
+  .crm-mini { border: none; background: #fff3cd; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: bold; cursor: pointer; }
+  .crm-ed-az { display: flex; gap: 6px; flex-wrap: wrap; }
+  .crm-ed-az .crm-send { flex: 1; font-size: 15px; }
+  #crm-msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--dark); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; z-index: 90; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 92vw; text-align: center; }
+  #crm-msg.show { opacity: 1; }
+  @media (max-width: 600px) { .crm-lista { grid-template-columns: 1fr; } .crm-tabs { margin-left: 0; } .crm-box { padding: 10px !important; } }
 </style>
 </head>
 <body>
@@ -472,7 +551,7 @@
     <h1>🛍️ Catalogo Prodotti<span id="client-name"></span></h1>
     <div class="header-actions">
       <button id="report-btn" onclick="openReport()">📄 Strumento di Vendita (PDF)</button>
-      <button id="stats-btn" onclick="openStats()">📊 Visite</button>
+      <button id="stats-btn" onclick="openStats()">📊 Visite &amp; Marketing</button>
       <button id="import-btn" onclick="openImport()">📥 Importa ordine</button>
       <button id="carico-btn" onclick="apriCarico()">＋ Carica prodotto<span id="prop-badge" hidden></span></button>
       <button id="cart-btn" onclick="toggleCart(true)">🛒 <span id="cart-count">0</span></button>
@@ -546,12 +625,44 @@
 </div>
 
 <div id="stats-overlay" class="share-overlay" onclick="closeStats()">
-  <div class="share-box" style="max-width:820px;" onclick="event.stopPropagation()">
-    <strong>📊 Chi guarda il catalogo</strong>
-    <div id="stats-body" style="max-height:60vh;overflow:auto;font-size:13px;"></div>
+  <div class="share-box crm-box" onclick="event.stopPropagation()">
+    <div class="crm-head">
+      <strong>📊 Chi guarda il catalogo</strong>
+      <div class="crm-tabs">
+        <button class="crm-tab on" data-t="crm" onclick="crmTab('crm')">🎯 Clienti da contattare</button>
+        <button class="crm-tab" data-t="stats" onclick="crmTab('stats')">📂 Statistiche</button>
+      </div>
+      <button class="crm-ricarica" onclick="openStats()" title="Aggiorna">🔄</button>
+    </div>
+    <div id="crm-body" class="crm-scroll"></div>
+    <div id="stats-body" class="crm-scroll" style="display:none;font-size:13px;"></div>
     <button class="share-close" onclick="closeStats()">Chiudi</button>
   </div>
 </div>
+
+<!-- Messaggio WhatsApp a un cliente (dalla griglia 🎯 Clienti da contattare) -->
+<div id="crm-pop" class="share-overlay" onclick="crmChiudiEd()">
+  <div class="share-box crm-ed" onclick="event.stopPropagation()">
+    <div class="crm-head"><strong id="crm-ed-titolo"></strong><span id="crm-ed-coda" class="crm-coda"></span></div>
+    <div id="crm-ed-avvisi"></div>
+    <div class="crm-tel">📞 <input id="crm-ed-tel" inputmode="tel" placeholder="Telefono (es. 3331234567)">
+      <label><input type="checkbox" id="crm-ed-saltel"> salva nel cliente</label></div>
+    <div class="crm-lbl">1. Tipo di messaggio</div>
+    <div id="crm-ed-modelli" class="crm-filtri"></div>
+    <div class="crm-lbl">2. Prodotti da proporre <span id="crm-ed-nsel"></span>
+      <input id="crm-ed-cerca" placeholder="🔍 cerca altri prodotti (codice, nome, brand)" oninput="crmCercaProd(this.value)"></div>
+    <div id="crm-ed-prod" class="crm-prod"></div>
+    <div class="crm-lbl">3. Messaggio (puoi modificarlo) <button id="crm-ed-rigenera" class="crm-mini" onclick="crmRigenera()">↻ rigenera testo</button></div>
+    <textarea id="crm-ed-testo" rows="9" oninput="crmTestoModificato()"></textarea>
+    <div class="crm-ed-az">
+      <button class="share-close" onclick="crmChiudiEd()">Annulla</button>
+      <button class="share-close" id="crm-ed-salta" onclick="crmProssimo()">Salta ⏭</button>
+      <button class="share-close" onclick="crmCopia()">📋 Copia</button>
+      <button class="crm-send" onclick="crmInvia()">📲 Invia su WhatsApp</button>
+    </div>
+  </div>
+</div>
+<div id="crm-msg"></div>
 
 <div id="report-container">
   <div id="report-actions">
@@ -723,6 +834,14 @@
   // registrati nel foglio delle visite, così sai quali articoli interessano a ogni cliente.
   const MAX_VISTI = 20;
   let SOLO_VISTI = false, SOLO_PREF = false;
+  // ===== SELEZIONE PER IL CLIENTE (?sel=COD1,COD2: link dei messaggi del marketing) =====
+  let SEL_KEYS = new Set();
+  function esciSelezione() {
+    SEL_KEYS = new Set();
+    try { const u = new URL(location.href); u.searchParams.delete('sel'); history.replaceState(null, '', u); } catch (e) {}
+    updateFilters();
+    window.scrollTo(0, 0);
+  }
   const chiaveLista = nome => 'catalogo_' + nome + '_' + (CLIENT_CODE || 'pubblico');
   function leggiLista(nome) {
     try { const a = JSON.parse(localStorage.getItem(chiaveLista(nome)) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; }
@@ -850,6 +969,7 @@
   function spegniNuoviAuto() { if (NUOVI_AUTO) { SOLO_NUOVI = false; NUOVI_AUTO = false; } }
 
   function matchesFilters(p) {
+    if (SEL_KEYS.size && !SEL_KEYS.has(String(p.codiceProdotto || p.id)) && !SEL_KEYS.has(String(p.id))) return false;
     if (SOLO_NUOVI && !NUOVI_KEYS.has(String(p.codiceProdotto || p.id))) return false;
     if (SOLO_OFFERTE && !OFFERTE_KEYS.has(String(p.codiceProdotto || p.id))) return false;
     if (TAG && !((tagsIndice()[String(p.codiceProdotto || p.id)] || {}).tags || new Set()).has(TAG)) return false;
@@ -903,7 +1023,8 @@
     // Nuovi arrivi: ?nuovi=1 li mostra; aprendo il catalogo senza filtri si parte da lì (se ce ne sono)
     calcolaNuovi();
     calcolaOfferte();
-    const senzaFiltri = !['catalogo', 'categoria', 'tipo', 'materiale', 'nuovi', 'offerte', 'q'].some(k => p.get(k));
+    SEL_KEYS = new Set(String(p.get('sel') || '').split(',').map(s => s.trim()).filter(Boolean));
+    const senzaFiltri = !['catalogo', 'categoria', 'tipo', 'materiale', 'nuovi', 'offerte', 'q', 'sel'].some(k => p.get(k));
     SOLO_OFFERTE = p.get('offerte') === '1' && OFFERTE_KEYS.size > 0;
     SOLO_NUOVI = !SOLO_OFFERTE && (p.get('nuovi') === '1' || (senzaFiltri && NUOVI_KEYS.size > 0));
     NUOVI_AUTO = SOLO_NUOVI && p.get('nuovi') !== '1';
@@ -2045,9 +2166,17 @@
       const rank = g => { const i = fav.indexOf(g.catalogo); return i < 0 ? fav.length : i; };
       filteredGroups = filteredGroups.map((g, i) => [g, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(x => x[0]);
     }
+    // Selezione dal messaggio: nell'ordine scelto
+    if (SEL_KEYS.size) {
+      const ord = [...SEL_KEYS];
+      const pos = g => { const i = ord.indexOf(String(g.codiceProdotto || g.variants[0].id)); return i < 0 ? 1e9 : i; };
+      filteredGroups = filteredGroups.slice().sort((a, b) => pos(a) - pos(b));
+    }
     currentDisplayed = keepPage ? Math.max(prevDisplayed, ITEMS_PER_PAGE) : ITEMS_PER_PAGE;
     document.getElementById('result-info').textContent = PRODUCTS.length
       ? filteredGroups.length + (filteredGroups.length === 1 ? ' articolo' : ' articoli') : '';
+    if (SEL_KEYS.size && PRODUCTS.length) document.getElementById('result-info').innerHTML = '🎁 <b>Selezionati per te</b> · ' +
+      filteredGroups.length + (filteredGroups.length === 1 ? ' articolo' : ' articoli') + ' · <a href="#" onclick="esciSelezione();return false;">vedi tutto il catalogo</a>';
     renderGrid();
   }
 
@@ -2482,6 +2611,7 @@
   function apriScheda(k) {
     SCHEDA_K = String(k);
     registraVistoRecente(SCHEDA_K);
+    mktTrack('prodotto', SCHEDA_K);
     document.getElementById('scheda-pop').classList.add('show');
     document.body.style.overflow = 'hidden';
     try { history.pushState({ scheda: 1 }, '', location.href); } catch (e) {}
@@ -2559,6 +2689,7 @@
     if (sim) {
       SCHEDA_K = String(sim.dataset.k);
       registraVistoRecente(SCHEDA_K);
+      mktTrack('prodotto', SCHEDA_K);
       track('prodotto', 'simile', nomeArticolo(SCHEDA_K));
       renderScheda(true);
     }
@@ -2582,7 +2713,9 @@
     if (!p || !p.disponibile) return null;
     const max = maxColli(p);
     n = Math.max(0, Math.min(Math.round(Number(n) || 0), max));
+    const giaNelCarrello = !!CART[id];
     if (n === 0) delete CART[id]; else CART[id] = { product: p, qty: n };
+    if (n > 0 && !giaNelCarrello) mktTrack('carrello', String(p.codiceProdotto || p.id));
     return { n: n, max: max };
   }
 
@@ -3032,6 +3165,22 @@
     try { fetch(API_URL + '?' + q.toString(), { mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (e) {}
   }
 
+  // Marketing: scheda prodotto aperta, articolo messo nel carrello, link aperto da un messaggio (?rif=...).
+  // Registrati in VISITE_LOG (Marketing.gs) una volta per pagina, così l'admin vede cosa interessa a ogni cliente.
+  const MKT_FATTI = new Set();
+  function mktTrack(evento, nome) {
+    if (CLIENTE && CLIENTE.admin) return;
+    try { if (localStorage.getItem(TRACK_OFF_KEY) === '1') return; } catch (e) {}
+    const chiave = evento + '|' + nome;
+    if (MKT_FATTI.has(chiave)) return;
+    MKT_FATTI.add(chiave);
+    const q = new URLSearchParams({
+      action: 'mkt', e: evento, t: evento === 'apertura' ? 'messaggio' : 'articolo', n: nome || '', cli: CLIENT_CODE,
+      v: getVisitorId(), m: document.body.classList.contains('shared-mode') ? 'link' : 'diretto'
+    });
+    try { fetch(API_URL + '?' + q.toString(), { mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (e) {}
+  }
+
   function trackVisit() {
     try {
       if (sessionStorage.getItem('catalogo_visit_logged')) return;
@@ -3048,10 +3197,473 @@
     if (mat) track('visita', 'materiale', mat);
   }
 
+  // ===== 📊 VISITE E MARKETING (solo ADMIN) =====
+  // 🎯 Clienti da contattare: chi ha guardato cosa, carrelli lasciati, ordini, dati di Offerte Ingrosso
+  // (segmento, pagamento, fascia, scaduto, brand), messaggi WhatsApp già pronti con il link personale
+  // filtrato sui prodotti proposti (?sel=...) e registro dei messaggi nel foglio CRM_CONTATTI (Marketing.gs).
+  // 📂 Statistiche: le tabelle di prima.
+  let CRM = null, CRM_FILTRO = 'caldi', CRM_SEGM = '', CRM_CERCA = '', CRM_SEL = new Set(), CRM_VIS = [];
+  let CRM_CODA = [], CRM_ED = null, CRM_IDX = null, CRM_IDX_UP = null;
+  const CRM_GIORNO = 86400000;
+  const CRM_GIORNI_PAUSA = 3;   // meno giorni di così dall'ultimo messaggio: avviso "contattato da poco"
+  const CRM_MAX_PRODOTTI = 6;   // prodotti al massimo in un messaggio
+  const CRM_LIV = { caldo: '🔥 Caldo', tiepido: '🌤 Tiepido', freddo: '❄️ Freddo', mai: '📖 Mai visto' };
+  const CRM_MODELLI = {
+    interesse: { nome: '👀 Ha guardato', testo: 'Ciao {nome}! 👋 Ho visto che hai dato un\'occhiata a {interesse}: ti ho preparato una selezione con i tuoi prezzi riservati.\n\n{prodotti}\nLa trovi qui 👇\n{link}' },
+    carrello:  { nome: '🛒 Carrello lasciato', testo: 'Ciao {nome}! Nel catalogo hai lasciato nel carrello:\n\n{prodotti}\nSono ancora disponibili: li ritrovi qui e completi l\'ordine in un attimo 👇\n{link}' },
+    novita:    { nome: '🆕 Novità', testo: 'Ciao {nome}! ✨ Sono arrivate novità{brand} che fanno al caso tuo:\n\n{prodotti}\nLe vedi con i tuoi prezzi e la disponibilità aggiornata qui 👇\n{link}' },
+    offerta:   { nome: '🏷️ Offerte', testo: 'Ciao {nome}! 🔥 In questi giorni ci sono articoli in offerta{brand}, a disponibilità limitata:\n\n{prodotti}\nApprofittane dal tuo catalogo personale 👇\n{link}' },
+    riattiva:  { nome: '👋 Riattivare', testo: 'Ciao {nome}, è un po\' che non ci sentiamo! 😊 Abbiamo tanti articoli nuovi{brand} e ho pensato a te:\n\n{prodotti}\nEcco il tuo catalogo personale con i prezzi riservati 👇\n{link}' },
+    invito:    { nome: '📖 Invito al catalogo', testo: 'Ciao {nome}! Ti ricordo che hai un catalogo personale con i tuoi prezzi riservati e la disponibilità sempre aggiornata: scegli e ordini direttamente da lì 👇\n{link}' }
+  };
+
   function openStats() {
+    document.getElementById('stats-overlay').classList.add('show');
+    CRM_IDX = null;
+    crmTab('crm');
+    crmCarica();
+    crmCaricaStats();
+  }
+  function closeStats() { document.getElementById('stats-overlay').classList.remove('show'); }
+  function crmTab(t) {
+    document.getElementById('crm-body').style.display = t === 'crm' ? '' : 'none';
+    document.getElementById('stats-body').style.display = t === 'stats' ? '' : 'none';
+    document.querySelectorAll('.crm-tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  }
+
+  function crmCarica() {
+    const box = document.getElementById('crm-body');
+    box.innerHTML = '<p class="crm-vuoto">Analizzo visite, ordini e profili di Offerte Ingrosso...</p>';
+    fetch(API_URL + '?action=crm&cli=' + encodeURIComponent(CLIENT_CODE))
+      .then(r => r.json())
+      .then(d => {
+        if (!d || !d.ok) throw new Error((d && d.error) || 'Risposta non valida (hai aggiunto Marketing.gs e ripubblicato l\'Apps Script?)');
+        d.clienti.forEach(c => { c.punti = crmPunteggio(c); c.livello = crmLivello(c); });
+        CRM = d;
+        CRM_SEL = new Set();
+        renderCrm();
+      })
+      .catch(err => { box.innerHTML = '<p class="crm-vuoto">Impossibile leggere i clienti: ' + escHtml(err.message) + '</p>'; });
+  }
+
+  // ---------- prodotti del catalogo per codice ----------
+  function crmIdx() {
+    if (!CRM_IDX) {
+      CRM_IDX = {}; CRM_IDX_UP = {};
+      groupProducts(PRODUCTS).forEach(g => { const k = crmChiave(g); CRM_IDX[k] = g; CRM_IDX_UP[k.toUpperCase()] = g; });
+      PRODUCTS.forEach(p => {   // anche dall'EAN
+        const g = CRM_IDX[String(p.codiceProdotto || p.id)];
+        const e = String(p.id).toUpperCase();
+        if (g && !CRM_IDX_UP[e]) CRM_IDX_UP[e] = g;
+      });
+    }
+    return CRM_IDX;
+  }
+  function crmChiave(g) { return String(g.codiceProdotto || g.variants[0].id); }
+  function crmGruppo(k) { crmIdx(); k = String(k || '').trim(); return CRM_IDX[k] || CRM_IDX_UP[k.toUpperCase()] || null; }
+  function crmCliente(cod) { return CRM ? CRM.clienti.find(c => c.codice === cod) : null; }
+
+  // ---------- punteggio di interesse ----------
+  function crmPunteggio(c) {
+    if (!c.ultima) return 0;
+    const d = (Date.now() - c.ultima) / CRM_GIORNO;
+    let s = d < 1 ? 40 : d < 3 ? 30 : d < 7 ? 20 : d < 14 ? 12 : d < 30 ? 6 : 0;   // visita recente
+    s += Math.min(20, (c.giorni || 0) * 4);                                            // torna più giorni
+    s += Math.min(20, c.prodotti.reduce((t, p) => t + p.n, 0) * 2);                    // schede aperte
+    if (c.carrello.length) s += 25;                                                    // carrello lasciato
+    s += Math.min(10, c.preferiti.length * 3);                                         // preferiti
+    if (c.ultimoOrdine && c.ultimoOrdine >= c.ultima - CRM_GIORNO) s -= 15;            // ha appena ordinato
+    return Math.max(0, Math.min(100, Math.round(s)));
+  }
+  function crmLivello(c) { return !c.ultima ? 'mai' : c.punti >= 60 ? 'caldo' : c.punti >= 30 ? 'tiepido' : 'freddo'; }
+  function crmRiattivare(c) {
+    if (c.prof && /RIATTIV/i.test(c.prof.segmento || '')) return true;
+    return !!c.ultima && (!c.ultimoOrdine || c.ultimoOrdine < Date.now() - 60 * CRM_GIORNO) && c.ordini > 0;
+  }
+  function crmScaduto(c) { return !!(c.prof && c.prof.scaduto > 0); }
+  function crmFa(t) {
+    if (!t) return 'mai';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 60) return m <= 1 ? 'adesso' : m + ' min fa';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + (h === 1 ? ' ora fa' : ' ore fa');
+    const g = Math.round(h / 24);
+    if (g < 30) return g === 1 ? 'ieri' : g + ' giorni fa';
+    return 'il ' + new Date(t).toLocaleDateString('it-IT');
+  }
+
+  // ---------- griglia ----------
+  const CRM_FILTRI = [
+    ['caldi', '🔥 Caldi', c => c.livello === 'caldo'],
+    ['carrello', '🛒 Carrello lasciato', c => c.carrello.length > 0],
+    ['tornati', '🔁 Tornati più volte', c => c.giorni >= 3],
+    ['riattivare', '👋 Da riattivare', crmRiattivare],
+    ['maiordinato', '🆕 Guardano ma non ordinano', c => !!c.ultima && !c.ordini],
+    ['visitatori', '👁 Tutti i visitatori', c => !!c.ultima],
+    ['maivisto', '📖 Mai aperto il catalogo', c => !c.ultima],
+    ['scaduto', '⚠️ Con scaduto', crmScaduto]
+  ];
+  function crmFiltro(f) { CRM_FILTRO = f; renderCrm(); }
+
+  function crmVisibili() {
+    const f = (CRM_FILTRI.find(x => x[0] === CRM_FILTRO) || CRM_FILTRI[0])[2];
+    const q = norm(CRM_CERCA);
+    return CRM.clienti.filter(c => f(c) &&
+        (!CRM_SEGM || (c.prof && c.prof.segmento === CRM_SEGM)) &&
+        (!q || norm(c.nome + ' ' + c.codice).includes(q)))
+      .sort((a, b) => (b.punti - a.punti) || (b.ultima - a.ultima) ||
+        (((b.prof && b.prof.potenzialita) || 0) - ((a.prof && a.prof.potenzialita) || 0)) || cmpIt(a.nome, b.nome));
+  }
+
+  function renderCrm() {
+    const box = document.getElementById('crm-body');
+    if (!CRM) return;
+    const L = CRM.clienti, ora = Date.now();
+    const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+    const kpi = [
+      ['👁 Visitatori oggi', L.filter(c => c.ultima >= oggi.getTime()).length],
+      ['📅 Ultimi 7 giorni', L.filter(c => c.ultima >= ora - 7 * CRM_GIORNO).length],
+      ['🔥 Caldi da chiamare', L.filter(c => c.livello === 'caldo').length],
+      ['🛒 Carrelli lasciati', L.filter(c => c.carrello.length).length],
+      ['📲 Contattati 7 gg', L.filter(c => c.contatti[0] && c.contatti[0].t >= ora - 7 * CRM_GIORNO).length],
+      ['👤 Anonimi 30 gg', CRM.anonimi30 || 0]
+    ];
+    const segm = [...new Set(L.map(c => c.prof && c.prof.segmento).filter(Boolean))].sort(cmpIt);
+    box.innerHTML =
+      '<div class="crm-kpi">' + kpi.map(k => '<div><b>' + k[1] + '</b><span>' + k[0] + '</span></div>').join('') + '</div>' +
+      '<div class="crm-filtri">' + CRM_FILTRI.map(f => '<button class="crm-f' + (CRM_FILTRO === f[0] ? ' on' : '') +
+        '" onclick="crmFiltro(\'' + f[0] + '\')">' + f[1] + ' <small>' + L.filter(f[2]).length + '</small></button>').join('') + '</div>' +
+      '<div class="crm-barra">' +
+        '<input id="crm-cerca" placeholder="🔍 Cerca cliente..." value="' + escHtml(CRM_CERCA) + '" oninput="CRM_CERCA=this.value;renderCrmLista()">' +
+        '<select onchange="CRM_SEGM=this.value;renderCrmLista()"><option value="">Segmento Offerte Ingrosso: tutti</option>' +
+          segm.map(s => '<option' + (s === CRM_SEGM ? ' selected' : '') + '>' + escHtml(s) + '</option>').join('') + '</select>' +
+        '<label class="crm-tutti"><input type="checkbox" onchange="crmSelezionaTutti(this.checked)"> seleziona visibili</label>' +
+        '<button class="crm-bulk" id="crm-bulk" onclick="crmScriviSelezionati()" disabled>📲 Scrivi ai selezionati</button>' +
+      '</div>' +
+      '<div id="crm-lista" class="crm-lista"></div>';
+    renderCrmLista();
+  }
+
+  function renderCrmLista() {
+    const el = document.getElementById('crm-lista');
+    if (!el || !CRM) return;
+    CRM_VIS = crmVisibili();
+    el.innerHTML = CRM_VIS.length
+      ? CRM_VIS.slice(0, 200).map(crmCard).join('') + (CRM_VIS.length > 200 ? '<p class="crm-vuoto">Mostrati i primi 200: usa la ricerca o i filtri.</p>' : '')
+      : '<p class="crm-vuoto">Nessun cliente in questo filtro.</p>';
+    crmAggiornaBulk();
+  }
+
+  function crmCard(c) {
+    const pr = c.prof, uc = c.contatti[0];
+    const visti = new Set();
+    const th = c.carrello.map(x => [x.k, 'carr', 0]).concat(c.prodotti.map(x => [x.k, '', x.n])).map(([k, cl, n]) => {
+      const g = crmGruppo(k);
+      if (!g) return '';
+      const key = crmChiave(g);
+      if (visti.has(key)) return '';
+      visti.add(key);
+      return '<div class="crm-th ' + cl + '" title="' + escHtml(g.nome + ' · ' + key + (cl ? ' · nel carrello' : ' · aperto ' + n + (n === 1 ? ' volta' : ' volte'))) + '">' +
+        '<img loading="lazy" src="' + escHtml(g.immagine || '') + '" alt="">' + (cl ? '<i>🛒</i>' : (n > 1 ? '<i>' + n + '×</i>' : '')) + '</div>';
+    }).filter(Boolean).slice(0, 7).join('');
+    const chipsOI = pr ? [
+        pr.segmento ? '<span class="crm-chip oi" title="Segmento in Offerte Ingrosso">' + escHtml(pr.segmento) + '</span>' : '',
+        pr.pagamento ? '<span class="crm-chip">💳 ' + escHtml(pr.pagamento) + '</span>' : '',
+        pr.fascia ? '<span class="crm-chip" title="Fascia di rischio in Offerte Ingrosso">Fascia ' + escHtml(pr.fascia) + '</span>' : '',
+        pr.scaduto > 0 ? '<span class="crm-chip ko">⚠️ Scaduto € ' + Number(pr.scaduto).toFixed(2) + '</span>' : '',
+        (pr.brand || []).length ? '<span class="crm-chip" title="Brand acquistati negli ultimi 12 mesi">🏷️ ' + escHtml(pr.brand.slice(0, 3).join(', ')) + '</span>' : ''
+      ].join('') : '<span class="crm-chip muted">Non collegato a Offerte Ingrosso</span>';
+    const interessi = c.interessi.slice(0, 4).map(i => '<span class="crm-chip int" title="' + escHtml(i.tipo) + ' · ' + i.n + ' volte">' + escHtml(i.nome) + '</span>').join('');
+    const nSchede = c.prodotti.reduce((t, p) => t + p.n, 0);
+    const meta = c.ultima
+      ? '👁 Ultima visita ' + crmFa(c.ultima) + ' · ' + c.giorni + (c.giorni === 1 ? ' giorno' : ' giorni') + ' di visite' + (nSchede ? ' · ' + nSchede + ' schede aperte' : '')
+      : '📖 Non ha aperto il catalogo negli ultimi ' + (CRM.giorni || 90) + ' giorni';
+    const ord = c.ordini
+      ? '🧾 ' + c.ordini + (c.ordini === 1 ? ' ordine' : ' ordini') + ' dal catalogo · € ' + Number(c.totale).toFixed(2) + ' · ultimo ' + crmFa(c.ultimoOrdine)
+      : '🧾 Nessun ordine dal catalogo';
+    const cont = uc ? '<div class="crm-cont' + (Date.now() - uc.t < CRM_GIORNI_PAUSA * CRM_GIORNO ? ' recente' : '') + '">📲 Contattato ' + crmFa(uc.t) +
+      (uc.tipo ? ' (' + escHtml(uc.tipo) + ')' : '') + (uc.ordinato ? ' · ✅ ha ordinato dopo' : uc.aperto ? ' · 👁 ha aperto il link' : ' · link non ancora aperto') + '</div>' : '';
+    const cod = escHtml(c.codice);
+    return '<div class="crm-card lv-' + c.livello + (CRM_SEL.has(c.codice) ? ' sel' : '') + '" id="crm-c-' + cod + '">' +
+      '<div class="crm-top"><input type="checkbox" class="crm-chk" data-cod="' + cod + '"' + (CRM_SEL.has(c.codice) ? ' checked' : '') + ' onchange="crmSeleziona(this)">' +
+        '<div class="crm-nome">' + escHtml(c.nome) + '<small>' + cod + ' · ' + (c.tel ? '📞 ' + escHtml(c.tel) : '📵 senza telefono') + '</small></div>' +
+        '<div class="crm-score" title="Interesse: visite recenti, ritorni, schede aperte, carrello, preferiti">' + CRM_LIV[c.livello] + (c.ultima ? '<b>' + c.punti + '</b>' : '') + '</div></div>' +
+      '<div class="crm-meta">' + meta + '<br>' + ord + '</div>' +
+      '<div class="crm-chips">' + chipsOI + interessi + '</div>' +
+      (th ? '<div class="crm-thumbs">' + th + '</div>' : '') + cont +
+      '<div class="crm-az">' +
+        '<button class="crm-wa" data-cod="' + cod + '" onclick="crmScrivi(this.dataset.cod)">📲 Scrivi</button>' +
+        (c.carrello.length ? '<button data-cod="' + cod + '" onclick="crmScrivi(this.dataset.cod,\'carrello\')">🛒 Recupera carrello</button>' : '') +
+        '<button data-cod="' + cod + '" onclick="crmScrivi(this.dataset.cod,\'offerta\')">🏷️ Offerte</button>' +
+        '<button data-cod="' + cod + '" onclick="crmCopiaLink(this.dataset.cod)">🔗 Link</button>' +
+      '</div></div>';
+  }
+
+  function crmSeleziona(el) {
+    const k = el.dataset.cod;
+    if (el.checked) CRM_SEL.add(k); else CRM_SEL.delete(k);
+    const card = document.getElementById('crm-c-' + k);
+    if (card) card.classList.toggle('sel', el.checked);
+    crmAggiornaBulk();
+  }
+  function crmSelezionaTutti(on) {
+    CRM_VIS.slice(0, 200).forEach(c => { if (on) CRM_SEL.add(c.codice); else CRM_SEL.delete(c.codice); });
+    renderCrmLista();
+  }
+  function crmAggiornaBulk() {
+    const b = document.getElementById('crm-bulk');
+    if (!b) return;
+    b.disabled = !CRM_SEL.size;
+    b.textContent = '📲 Scrivi ai selezionati' + (CRM_SEL.size ? ' (' + CRM_SEL.size + ')' : '');
+  }
+  // Più clienti: si apre un messaggio alla volta, già personalizzato; invii con un tocco e passi al prossimo
+  function crmScriviSelezionati() {
+    const cod = CRM.clienti.filter(c => CRM_SEL.has(c.codice)).sort((a, b) => b.punti - a.punti).map(c => c.codice);
+    if (!cod.length) return;
+    CRM_CODA = cod.slice(1);
+    crmScrivi(cod[0], null, true);
+  }
+
+  // ---------- brand e prodotti da proporre ----------
+  function crmTrovaCataloghi(w) {
+    const sl = v => norm(v).replace(/[^a-z0-9]/g, '');
+    const k = sl(w);
+    if (k.length < 3) return [];
+    return [...new Set(PRODUCTS.map(p => p.catalogo).filter(Boolean))].filter(n => {
+      const x = sl(n);
+      return x === k || x.indexOf(k) >= 0 || (x.length >= 3 && k.indexOf(x) >= 0);
+    });
+  }
+  // Brand del cliente: cataloghi guardati, prodotti aperti, brand acquistati (Offerte Ingrosso)
+  function crmBrand(c) {
+    const out = [];
+    const add = arr => arr.forEach(n => { if (n && out.indexOf(n) < 0) out.push(n); });
+    c.interessi.filter(i => i.tipo === 'catalogo').forEach(i => add(crmTrovaCataloghi(i.nome)));
+    c.prodotti.forEach(x => { const g = crmGruppo(x.k); if (g) add([g.catalogo]); });
+    if (c.prof) (c.prof.brand || []).forEach(b => add(crmTrovaCataloghi(b)));
+    return out;
+  }
+  // Brand che il cliente non compra più (Offerte Ingrosso)
+  function crmBrandPersi(c) {
+    const out = [];
+    if (c.prof) (c.prof.abbandonati || []).forEach(b => crmTrovaCataloghi(b).forEach(n => { if (out.indexOf(n) < 0) out.push(n); }));
+    return out;
+  }
+  function crmSuggeriti(c) {
+    const out = [], visti = new Set();
+    const add = (k, motivo, tag) => {
+      const g = crmGruppo(k);
+      if (!g || g.terminato) return;
+      const key = crmChiave(g);
+      if (visti.has(key)) return;
+      visti.add(key);
+      out.push({ k: key, g: g, motivo: motivo, tag: tag });
+    };
+    c.carrello.forEach(x => add(x.k, '🛒 nel suo carrello', 'carrello'));
+    c.preferiti.forEach(k => add(k, '❤️ tra i preferiti', 'visto'));
+    c.prodotti.forEach(x => add(x.k, '👁 aperto ' + x.n + (x.n === 1 ? ' volta' : ' volte'), 'visto'));
+    const tutti = Object.values(crmIdx()).filter(g => !g.terminato);
+    const brand = crmBrand(c), persi = crmBrandPersi(c);
+    const perSconto = (a, b) => scontoAttivo(b) - scontoAttivo(a);
+    tutti.filter(g => g.nuovo && brand.indexOf(g.catalogo) >= 0).forEach(g => add(crmChiave(g), '🆕 novità ' + g.catalogo, 'novita'));
+    tutti.filter(g => scontoAttivo(g) > 0 && brand.indexOf(g.catalogo) >= 0).sort(perSconto).forEach(g => add(crmChiave(g), '🏷️ -' + scontoAttivo(g) + '% ' + g.catalogo, 'offerta'));
+    tutti.filter(g => persi.indexOf(g.catalogo) >= 0).sort((a, b) => (b.nuovo - a.nuovo) || perSconto(a, b)).slice(0, 8)
+      .forEach(g => add(crmChiave(g), '👋 ' + g.catalogo + ' (non lo compra più)', 'riattiva'));
+    tutti.filter(g => scontoAttivo(g) > 0).sort(perSconto).slice(0, 12).forEach(g => add(crmChiave(g), '🏷️ in offerta -' + scontoAttivo(g) + '%', 'offerta'));
+    tutti.filter(g => g.nuovo).slice(0, 12).forEach(g => add(crmChiave(g), '🆕 nuovo arrivo', 'novita'));
+    return out.slice(0, 40);
+  }
+  function crmModelloAuto(c) {
+    if (!c.ultima) return 'invito';
+    if (c.carrello.length) return 'carrello';
+    if (c.prodotti.length || c.preferiti.length) return 'interesse';
+    if (crmRiattivare(c)) return 'riattiva';
+    return 'novita';
+  }
+  function crmPreselezione(E) {
+    const tag = { carrello: ['carrello'], interesse: ['carrello', 'visto'], novita: ['novita'], offerta: ['offerta'], riattiva: ['riattiva', 'novita'], invito: [] }[E.modello] || [];
+    let s = E.sugg.filter(x => tag.indexOf(x.tag) >= 0).map(x => x.k);
+    if (!s.length && E.modello !== 'invito') s = E.sugg.filter(x => x.tag === 'novita' || x.tag === 'offerta').map(x => x.k);
+    E.sel = s.slice(0, E.modello === 'carrello' ? CRM_MAX_PRODOTTI : 4);
+  }
+
+  // ---------- link e testo ----------
+  function crmLinkCliente(c, extra) {
+    let u;
+    try { u = new URL(c.link || (location.origin + location.pathname), location.href); }
+    catch (e) { u = new URL(location.origin + location.pathname); }
+    if (!u.searchParams.get('c')) u.searchParams.set('c', c.codice);
+    u.searchParams.set('condiviso', '1');
+    Object.keys(extra || {}).forEach(k => { if (extra[k]) u.searchParams.set(k, extra[k]); });
+    return u.toString();
+  }
+  function crmLinkEd(E) {
+    const x = { rif: E.rif };
+    if (E.sel.length) x.sel = E.sel.join(',');
+    else if (E.modello === 'offerta') x.offerte = '1';
+    else if (E.modello === 'novita') x.nuovi = '1';
+    return crmLinkCliente(E.c, x);
+  }
+  function crmNomeBreve(n) {
+    return String(n || '').toLowerCase().replace(/(^|[\s'’.\-])([a-zàèéìòù])/g, (m, a, b) => a + b.toUpperCase());
+  }
+  function crmTestoAuto(E) {
+    const c = E.c;
+    const brand = (E.modello === 'riattiva' ? (crmBrandPersi(c)[0] || crmBrand(c)[0]) : crmBrand(c)[0]) || '';
+    const g0 = E.sel.length ? crmGruppo(E.sel[0]) : null;
+    const interesse = (c.interessi[0] && c.interessi[0].nome) || brand || (g0 ? g0.nome : 'alcuni articoli del catalogo');
+    const righe = E.sel.map(k => {
+      const g = crmGruppo(k);
+      if (!g) return '';
+      const sc = scontoAttivo(g);
+      return '• ' + g.nome + ' (cod. ' + crmChiave(g) + ')' + (sc > 0 ? ' 🔥 -' + sc + '%' : '') + (g.nuovo ? ' 🆕' : '');
+    }).filter(Boolean).join('\n');
+    return CRM_MODELLI[E.modello].testo
+      .replace('{nome}', crmNomeBreve(c.nome))
+      .replace('{interesse}', interesse)
+      .replace('{brand}', brand ? ' ' + brand : '')
+      .replace('{prodotti}', righe ? righe + '\n' : '')
+      .replace('{link}', crmLinkEd(E))
+      .replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // ---------- finestra del messaggio ----------
+  function crmScrivi(cod, modello, daCoda) {
+    if (!daCoda) CRM_CODA = [];
+    const c = crmCliente(cod);
+    if (!c) return;
+    const E = { c: c, modello: modello || crmModelloAuto(c), rif: 'M' + Date.now().toString(36).toUpperCase(), sugg: crmSuggeriti(c), sel: [], manuale: false, cerca: '' };
+    crmPreselezione(E);
+    CRM_ED = E;
+    document.getElementById('crm-ed-tel').value = c.tel || '';
+    document.getElementById('crm-ed-saltel').checked = !c.tel;
+    document.getElementById('crm-ed-cerca').value = '';
+    renderCrmEd(true);
+    document.getElementById('crm-pop').classList.add('show');
+  }
+  function renderCrmEd(rigenera) {
+    const E = CRM_ED;
+    if (!E) return;
+    const c = E.c, pr = c.prof, uc = c.contatti[0];
+    document.getElementById('crm-ed-titolo').textContent = '📲 ' + c.nome;
+    document.getElementById('crm-ed-coda').textContent = CRM_CODA.length ? 'ancora ' + CRM_CODA.length + ' in coda' : '';
+    document.getElementById('crm-ed-salta').style.display = CRM_CODA.length ? '' : 'none';
+    const av = [];
+    if (uc && Date.now() - uc.t < CRM_GIORNI_PAUSA * CRM_GIORNO)
+      av.push(['', '⏳ Contattato ' + crmFa(uc.t) + (uc.tipo ? ' (' + uc.tipo + ')' : '') + ': meglio non insistere troppo.']);
+    if (pr && pr.scaduto > 0)
+      av.push(['', '⚠️ Offerte Ingrosso: scaduto di € ' + Number(pr.scaduto).toFixed(2) + (pr.fascia ? ' · fascia ' + pr.fascia : '') + '. Valuta di sollecitare il pagamento prima di proporre nuova merce.']);
+    if (pr && (pr.segmento || pr.pagamento))
+      av.push(['info', 'ℹ️ Offerte Ingrosso: ' + [pr.segmento && 'segmento ' + pr.segmento, pr.pagamento && 'pagamento ' + pr.pagamento,
+        pr.referente && 'referente ' + pr.referente, (pr.brand || []).length && 'compra ' + pr.brand.slice(0, 4).join(', ')].filter(Boolean).join(' · ')]);
+    document.getElementById('crm-ed-avvisi').innerHTML = av.map(a => '<div class="crm-avv ' + a[0] + '">' + escHtml(a[1]) + '</div>').join('');
+    document.getElementById('crm-ed-modelli').innerHTML = Object.keys(CRM_MODELLI).map(k =>
+      '<button class="crm-f' + (k === E.modello ? ' on' : '') + '" onclick="crmModello(\'' + k + '\')">' + CRM_MODELLI[k].nome + '</button>').join('');
+    renderCrmProd();
+    if (rigenera || !E.manuale) { document.getElementById('crm-ed-testo').value = crmTestoAuto(E); E.manuale = false; }
+    document.getElementById('crm-ed-rigenera').style.display = E.manuale ? '' : 'none';
+  }
+  function renderCrmProd() {
+    const E = CRM_ED, box = document.getElementById('crm-ed-prod');
+    const q = norm(E.cerca);
+    let lista;
+    if (q) {
+      const t = q.split(/\s+/);
+      lista = Object.values(crmIdx()).filter(g => !g.terminato && t.every(x => norm([g.nome, g.codiceProdotto, g.catalogo, g.descrizione].join(' ')).includes(x)))
+        .slice(0, 24).map(g => ({ k: crmChiave(g), g: g, motivo: g.catalogo }));
+    } else lista = E.sugg.slice();
+    const sel = E.sel.map(k => lista.find(x => x.k === k) || E.sugg.find(x => x.k === k) || { k: k, g: crmGruppo(k), motivo: '' }).filter(x => x.g);
+    const tutti = sel.concat(lista.filter(x => E.sel.indexOf(x.k) < 0));
+    box.innerHTML = tutti.length ? tutti.map(x => {
+      const on = E.sel.indexOf(x.k) >= 0, sc = scontoAttivo(x.g);
+      return '<div class="crm-pr' + (on ? ' on' : '') + '" data-k="' + escHtml(x.k) + '" onclick="crmToggleProd(this.dataset.k)">' +
+        '<img loading="lazy" src="' + escHtml(x.g.immagine || '') + '" alt="">' +
+        '<div class="crm-pr-t"><b>' + escHtml(x.g.nome) + '</b><small>' + escHtml(x.k) + ' · ' + escHtml(x.g.catalogo || '') + (sc > 0 ? ' · -' + sc + '%' : '') + '</small>' +
+        '<em>' + escHtml(x.motivo || '') + '</em></div><span class="crm-pr-ok">' + (on ? '✓' : '+') + '</span></div>';
+    }).join('') : '<p class="crm-vuoto">' + (q ? 'Nessun prodotto trovato' : 'Nessun suggerimento: cerca un prodotto per codice, nome o brand') + '</p>';
+    document.getElementById('crm-ed-nsel').textContent = '(' + E.sel.length + '/' + CRM_MAX_PRODOTTI + ')';
+  }
+  function crmToggleProd(k) {
+    const E = CRM_ED, i = E.sel.indexOf(k);
+    if (i >= 0) E.sel.splice(i, 1);
+    else {
+      if (E.sel.length >= CRM_MAX_PRODOTTI) return crmMsg('Al massimo ' + CRM_MAX_PRODOTTI + ' prodotti per messaggio');
+      E.sel.push(k);
+    }
+    renderCrmEd(false);
+  }
+  function crmModello(k) { CRM_ED.modello = k; crmPreselezione(CRM_ED); renderCrmEd(true); }
+  function crmCercaProd(v) { CRM_ED.cerca = v; renderCrmProd(); }
+  function crmTestoModificato() { if (!CRM_ED) return; CRM_ED.manuale = true; document.getElementById('crm-ed-rigenera').style.display = ''; }
+  function crmRigenera() { renderCrmEd(true); }
+
+  function crmTel(v) {
+    let t = String(v || '').replace(/[^\d]/g, '');
+    if (t.startsWith('00')) t = t.slice(2);
+    if (!t) return '';
+    if (!(t.startsWith('39') && t.length >= 11)) t = '39' + t;
+    return t;
+  }
+  function crmInvia() {
+    const E = CRM_ED;
+    if (!E) return;
+    const telIns = document.getElementById('crm-ed-tel').value.trim();
+    const tel = crmTel(telIns);
+    if (!tel) { alert('Inserisci il numero di telefono del cliente'); document.getElementById('crm-ed-tel').focus(); return; }
+    const testo = document.getElementById('crm-ed-testo').value.trim();
+    if (!testo) return alert('Il messaggio è vuoto');
+    window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(testo), '_blank', 'noopener');
+    const tipo = CRM_MODELLI[E.modello].nome;
+    crmPost({ action: 'crmContatto', c: CLIENT_CODE, codiceCliente: E.c.codice, cliente: E.c.nome, canale: 'WhatsApp',
+              tipo: tipo, prodotti: E.sel, testo: testo, rif: E.rif }, 'Messaggio non registrato nel foglio CRM_CONTATTI');
+    if (document.getElementById('crm-ed-saltel').checked && telIns !== E.c.tel) {
+      crmPost({ action: 'crmTelefono', c: CLIENT_CODE, codiceCliente: E.c.codice, telefono: telIns }, 'Telefono non salvato');
+      E.c.tel = telIns;
+    }
+    E.c.contatti.unshift({ t: Date.now(), canale: 'WhatsApp', tipo: tipo, rif: E.rif, aperto: false, ordinato: false });
+    crmMsg('✅ Messaggio pronto su WhatsApp per ' + E.c.nome);
+    crmProssimo();
+  }
+  function crmProssimo() {
+    if (CRM_CODA.length) crmScrivi(CRM_CODA.shift(), null, true);
+    else crmChiudiEd(true);
+    renderCrmLista();
+  }
+  function crmChiudiEd(fine) {
+    document.getElementById('crm-pop').classList.remove('show');
+    CRM_ED = null;
+    if (fine !== true) CRM_CODA = [];
+  }
+  function crmCopia() {
+    const t = document.getElementById('crm-ed-testo').value;
+    const ok = () => crmMsg('📋 Testo copiato');
+    try { navigator.clipboard.writeText(t).then(ok, () => prompt('Copia il testo:', t)); } catch (e) { prompt('Copia il testo:', t); }
+  }
+  function crmCopiaLink(cod) {
+    const c = crmCliente(cod);
+    if (!c) return;
+    const link = crmLinkCliente(c);
+    const ok = () => crmMsg('🔗 Link personale di ' + c.nome + ' copiato');
+    try { navigator.clipboard.writeText(link).then(ok, () => prompt('Copia il link:', link)); } catch (e) { prompt('Copia il link:', link); }
+  }
+  function crmPost(body, errore) {
+    fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(r => r.json())
+      .then(d => { if (!d || !d.ok) crmMsg('⚠️ ' + errore + ': ' + ((d && d.error) || 'risposta non valida')); })
+      .catch(err => crmMsg('⚠️ ' + errore + ': ' + err.message));
+  }
+  function crmMsg(t) {
+    const el = document.getElementById('crm-msg');
+    el.textContent = t;
+    el.classList.add('show');
+    clearTimeout(crmMsg._t);
+    crmMsg._t = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  // ---------- 📂 Statistiche (le tabelle di prima) ----------
+  function crmCaricaStats() {
     const body = document.getElementById('stats-body');
     body.innerHTML = '<p>Caricamento statistiche...</p>';
-    document.getElementById('stats-overlay').classList.add('show');
     fetch(API_URL + '?action=stats&cli=' + encodeURIComponent(CLIENT_CODE))
       .then(r => r.json())
       .then(d => {
@@ -3084,12 +3696,18 @@
       })
       .catch(err => { body.innerHTML = '<p>Impossibile leggere le statistiche: ' + escHtml(err.message) + '</p>'; });
   }
-  function closeStats() { document.getElementById('stats-overlay').classList.remove('show'); }
 
   // ===== AVVIO =====
   applyMode();
   renderFilters();
   trackVisit();
+  // Link aperto da un messaggio del marketing (?rif=...): registrato una volta, così nella griglia si vede chi l'ha aperto
+  (function () {
+    const rif = urlParams.get('rif');
+    if (!rif) return;
+    try { if (sessionStorage.getItem('catalogo_rif') === rif) return; sessionStorage.setItem('catalogo_rif', rif); } catch (e) {}
+    mktTrack('apertura', rif);
+  })();
   loadProducts();
 </script>
 </body>
