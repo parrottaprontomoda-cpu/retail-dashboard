@@ -2768,6 +2768,7 @@
     if (CLIENTE && !CLIENTE.admin) msg += 'Cliente: ' + CLIENTE.nome + ' (' + CLIENTE.codice + ')\n';
     msg += '\n' + link;
     mktTrack('whatsapp-prodotto', gk);
+    track('whatsapp', 'whatsapp', g.nome + (g.codiceProdotto ? ' (' + g.codiceProdotto + ')' : ''));   // compare nelle statistiche (Visite.gs) senza modifiche allo script
     window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
   }
   function similiHtml(gk) {
