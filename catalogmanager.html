@@ -191,6 +191,10 @@
     border-radius: 18px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
   body.admin-mode .scheda-share { display: inline-flex; align-items: center; gap: 6px; }
   .scheda-cuore.on { background: #d81b60; color: #fff; border-color: #d81b60; }
+  /* ordine / richiesta diretta su WhatsApp dalla scheda prodotto */
+  .scheda-wa { display: flex; flex-direction: column; align-items: center; width: 100%; margin: 4px 0 12px; border: none; border-radius: 12px; padding: 12px; background: #25D366; color: #fff; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 3px 10px rgba(37,211,102,.3); }
+  .scheda-wa small { font-weight: 600; font-size: 12px; opacity: .95; margin-top: 2px; }
+  .scheda-hint { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #2e7d32; }
   .pref-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fce4ec; border: 1px solid #f48fb1; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #880e4f; }
   .pref-strip.visti { background: #eceff1; border-color: #b0bec5; color: #263238; }
   /* ===== Tag e prodotti simili (come nel catalogo B2C) ===== */
@@ -2737,12 +2741,34 @@
           ${(() => { const tg = tagsDi(gk); return tg.length ? `<div class="scheda-hashtag">${tg.slice(0, 10).map(t => `<button class="htag" data-tag="${escHtml(t)}">#${escHtml(t)}</button>`).join('')}</div>` : ''; })()}
         </div>
       </div>
+      ${(() => { const sel = sceltaScheda(g); return `<button class="scheda-wa" onclick="ordinaSchedaWhatsApp()">💬 ${PREZZI ? 'Ordina o chiedi su WhatsApp' : 'Chiedi prezzo e disponibilità su WhatsApp'}<small>${escHtml(sel ? 'Nel carrello: ' + sel : (PREZZI ? 'Ti rispondiamo noi su colori, taglie e consegna' : 'Ti rispondiamo subito con prezzi e disponibilità'))}</small></button>`; })()}
+      ${PREZZI ? '<p class="scheda-hint">👇 Tocca la taglia per aggiungere i colli al carrello</p>' : ''}
       <div class="scheda-taglie">${renderVariantMatrix(g)}</div>
       ${similiHtml(gk)}`;
     corpo.scrollTop = dall_inizio ? 0 : st;
     const n = Object.keys(CART).reduce((t, id) => t + CART[id].qty, 0);
     document.getElementById('scheda-cart').textContent = '🛒 Carrello' + (n ? ' (' + n + ' ' + (n > 1 ? 'colli' : 'collo') + ')' : '');
     document.getElementById('scheda-cart').hidden = !PREZZI;
+  }
+  // Varianti di questo articolo già nel carrello, es. "M / Blu 2 colli, L 1 collo"
+  function sceltaScheda(g) {
+    return g.variants.filter(v => CART[v.id]).map(v => {
+      const q = CART[v.id].qty; return variantLabel(v) + ' ' + q + (q > 1 ? ' colli' : ' collo');
+    }).join(', ');
+  }
+  // Un tocco: WhatsApp con il messaggio già scritto (articolo, codice, varianti scelte, cliente)
+  function ordinaSchedaWhatsApp() {
+    const g = trovaGruppo(SCHEDA_K); if (!g) return;
+    const gk = String(g.codiceProdotto || g.variants[0].id);
+    const sel = sceltaScheda(g), pack = colloQty(g.variants[0]);
+    const link = window.location.href.split('#')[0].split('?')[0] + '?prodotto=' + encodeURIComponent(gk) + '&condiviso=1';
+    let msg = 'Ciao! 👋 ' + (PREZZI ? 'Vorrei ordinare questo articolo:' : 'Vorrei prezzo e disponibilità di questo articolo:') + '\n';
+    msg += '*' + g.nome + '*' + (g.codiceProdotto ? '\nCod. ' + g.codiceProdotto : '') + (pack > 1 ? ' · collo da ' + pack + ' pz' : '') + '\n';
+    msg += sel ? 'Varianti: ' + sel + '\n' : (PREZZI ? 'Quali colori e taglie avete disponibili?\n' : '');
+    if (CLIENTE && !CLIENTE.admin) msg += 'Cliente: ' + CLIENTE.nome + ' (' + CLIENTE.codice + ')\n';
+    msg += '\n' + link;
+    mktTrack('whatsapp-prodotto', gk);
+    window.open('https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
   }
   function similiHtml(gk) {
     const sim = prodottiSimili(gk, 12);
@@ -2799,6 +2825,7 @@
   function changeQty(id, delta) {
     const prima = CART[id] ? CART[id].qty : 0;
     const r = setQty(id, prima + delta);
+    if (r && delta > 0 && prima === 0 && r.n > 0 && SCHEDA_K) avviso('✅ Aggiunto al carrello! Quando hai finito tocca 🛒 Carrello per inviare l\'ordine.');
     if (r && delta > 0 && r.n === prima) avviso('Disponibili al massimo ' + r.max + (r.max > 1 ? ' colli' : ' collo') + ' per questa variante.');
     renderGrid();
     renderCart();
