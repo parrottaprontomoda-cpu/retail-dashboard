@@ -293,7 +293,9 @@
   .kpi i.su { color: #16a34a; } .kpi i.giu { color: #dc2626; }
   .fn { margin: 6px 0; } .fn-t { display: flex; justify-content: space-between; font-size: 13px; } .fn-t small { color: var(--mute); font-weight: 600; }
   .fn-b { height: 12px; background: #f1f1ef; border-radius: 6px; overflow: hidden; margin-top: 3px; } .fn-b i { display: block; height: 100%; background: #25D366; border-radius: 6px; }
-  .bar-g { display: flex; align-items: flex-end; gap: 2px; height: 90px; margin: 8px 0 4px; }
+  .bar-g { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 8px 0 2px; }
+  .bar-g b { font-size: 9px; font-weight: 800; color: var(--ink); line-height: 1.2; white-space: nowrap; }
+  .bar-l { margin: 0 0 10px; font-size: 11.5px; color: var(--mute); }
   .bar-g div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
   .bar-g i { display: block; width: 100%; background: #8b5cf6; border-radius: 3px 3px 0 0; }
   .bar-g span { font-size: 9px; color: var(--mute); margin-top: 2px; }
@@ -1754,7 +1756,10 @@
       const F = d.percorso || {}, fmax = Math.max(1, F.visitatori || 0);
       const passo = (n, label, rif) => `<div class="fn"><div class="fn-t"><span>${label}</span><b>${n}${rif !== undefined ? ' <small>(' + pc(n, rif) + ')</small>' : ''}</b></div><div class="fn-b"><i style="width:${Math.max(2, n / fmax * 100)}%"></i></div></div>`;
       // barre orarie e settimanali
-      const barre = (vals, etich) => { const m = Math.max(1, ...vals); return `<div class="bar-g">${vals.map((v, i) => `<div title="${etich[i]}: ${v}"><i style="height:${Math.max(2, v / m * 100)}%"></i><span>${etich[i]}</span></div>`).join('')}</div>`; };
+      // ogni barra porta il suo numero di visite sopra; sotto, il totale e il massimo per leggere la scala
+      const barre = (vals, etich, cosa) => { const m = Math.max(1, ...vals), tot = vals.reduce((a, b) => a + b, 0);
+        return `<div class="bar-g">${vals.map((v, i) => `<div title="${etich[i]}: ${v} visite"><b>${v || ''}</b><i style="height:${v ? Math.max(3, v / m * 78) : 1}%"></i><span>${etich[i]}</span></div>`).join('')}</div>
+        <p class="bar-l">Numero di visite per ${cosa} · totale ${tot} · massimo ${Math.max(0, ...vals)}</p>`; };
       const ore = d.ore || [], sett = d.settimana || [];
       const oraTop = ore.length ? ore.indexOf(Math.max(...ore)) : -1;
       const GG = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
@@ -1779,9 +1784,9 @@
         ${(d.negozi || []).length ? `<p class="stat-h">🏪 Ordini per punto vendita</p>${tab(['Punto vendita', 'Ordini', 'Evasi', 'Valore'], d.negozi.map(n => [n.negozio, n.ordini, n.evasi, eur(n.valore)]))}` : ''}
 
         <p class="stat-h">🕐 Quando guardano il catalogo</p>
-        ${barre(ore, ore.map((_, i) => String(i)))}
+        ${barre(ore, ore.map((_, i) => String(i)), 'ora del giorno')}
         ${oraTop >= 0 && Math.max(...ore) > 0 ? `<p class="nota">Ora con più visite: <b>${oraTop}:00–${oraTop + 1}:00</b>. È il momento migliore per pubblicare offerte e storie.</p>` : ''}
-        ${barre(sett, GG)}
+        ${barre(sett, GG, 'giorno della settimana')}
         ${ggTop >= 0 && Math.max(...sett) > 0 ? `<p class="nota">Giorno con più visite: <b>${['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][ggTop]}</b>.</p>` : ''}
 
         <p class="stat-h">🔥 Prodotti: chi li guarda e chi li chiede</p>
