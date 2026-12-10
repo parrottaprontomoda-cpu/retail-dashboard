@@ -312,6 +312,8 @@
   .oa .az button { border: 1px solid #ccc; background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
   .coupon-box { background: #fff8e1; border: 1px dashed #e0a100; border-radius: 12px; padding: 9px 12px; margin: 12px 0; font-size: 13px; }
   .coupon-box small { display: block; color: #777; margin-top: 2px; }
+  .reg-chk { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .reg-chk input { margin-top: 2px; width: 18px; height: 18px; flex: 0 0 auto; }
   .btn-mod { float: right; margin: 0 0 6px 8px; border: 1px solid #e0a100; background: #fff8e1; color: #333; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
   .abb-box { border: 2px dashed #8b5cf6; background: #faf7ff; border-radius: 14px; padding: 10px 12px; margin: 16px 0 0; }
   .abb-t { font-weight: 800; font-size: 13px; color: #5b21b6; margin-bottom: 6px; }
@@ -349,7 +351,7 @@
   <button id="btn-stat" onclick="apriStatistiche()">📊 Statistiche</button>
   <button onclick="apriCountdown()">⏳ Countdown</button>
 </div>
-<div class="info" id="info">🛍️ Ritiro in negozio gratuito · 🚚 Spedizione con pagamento anticipato · 🎟️ Ogni 30 € di spesa un coupon da 5 €<button class="link-pay" onclick="apriPagamenti()">💳 Come pagare</button></div>
+<div class="info" id="info">🛍️ Ritiro in negozio gratuito · 🚚 Spedizione con pagamento anticipato · 🎟️ Ogni 30 € di spesa un coupon da 5 € · 🪪 registrati gratis in negozio e usalo in tutti i nostri punti vendita<button class="link-pay" onclick="apriPagamenti()">💳 Come pagare</button></div>
 
 <div id="barra">
   <div class="riga">
@@ -515,6 +517,7 @@
   const COUPON_SOGLIA = 30, COUPON_VALORE = 5;
   const FEDELTA = [
     { icona: '🎟️', testo: 'OGNI ' + COUPON_SOGLIA + ' € DI SPESA RICEVI UN COUPON DA ' + COUPON_VALORE + ' €', breve: 'Ogni ' + COUPON_SOGLIA + ' € di spesa ricevi un coupon da ' + COUPON_VALORE + ' €' },
+    { icona: '🪪', testo: 'REGISTRATI GRATIS IN NEGOZIO CON LA CARD: IL COUPON VALE IN TUTTI I NOSTRI NEGOZI', breve: 'Registrati gratis in negozio: il coupon vale in tutti i nostri negozi' },
     { icona: '⭐', testo: 'CLIENTE REGISTRATO? ACCUMULI ANCHE I PUNTI FEDELTÀ SU OGNI ACQUISTO', breve: 'Se sei cliente registrato accumuli anche i punti su ogni acquisto' }
   ];
   const TITOLO_ORDINE = 'ORDINE OFFERTE E PROMOZIONI';
@@ -1654,6 +1657,7 @@
       `\n${righe.join('\n')}\n\n` +
       `Articoli: ${eur(merce)}\n` + (sped ? `Spedizione: ${eur(sped)}\n` : '') +
       `*TOTALE: ${eur(merce + sped)}* (IVA inclusa)\n\n` +
+      (REG_CARD ? `🪪 Non ho ancora la card cliente: vorrei registrarmi per ricevere il coupon.\n\n` : '') +
       `Potete confermarmi disponibilità e modalità di pagamento? Grazie!`;
 
     // salvo l'ordine nel foglio (in sottofondo) e apro WhatsApp
@@ -1662,6 +1666,7 @@
         body: JSON.stringify({ action: 'ordineB2C', numero, nome, modalita: MODO, luogo, origine: FONTE, righe: ids.map(id => ({ id, qty: CART[id] })) }) }).catch(() => {});
     } catch (e) {}
     traccia('ordine', numero);
+    if (REG_CARD) traccia('richiesta-card', numero);
     window.open('https://wa.me/' + numeroWhatsApp(luogo) + '?text=' + encodeURIComponent(testo), '_blank');
     CART = {}; salvaCarrello(); aggiornaBarra(); aggiornaBadgeCard();
     if (APERTO) disegnaProdotto();
@@ -2256,10 +2261,12 @@
     }));
     return out;
   }
+  let REG_CARD = false;   // il cliente chiede di essere registrato (riportato nel messaggio WhatsApp dell'ordine)
   function couponHtml(merce) {
     const n = Math.floor(merce / COUPON_SOGLIA + 1e-9), manca = Math.round(((n + 1) * COUPON_SOGLIA - merce) * 100) / 100;
     return '🎟️ ' + (n > 0 ? '<b>Con questo ordine ottieni ' + (n === 1 ? 'un coupon' : n + ' coupon') + ' da ' + eur(COUPON_VALORE * n) + '</b> · ' : '') +
-      'ti mancano ' + eur(manca) + ' per ' + (n > 0 ? 'il prossimo' : 'un coupon da ' + eur(COUPON_VALORE)) + '<small>Cliente registrato? Accumuli anche i punti fedeltà.</small>';
+      'ti mancano ' + eur(manca) + ' per ' + (n > 0 ? 'il prossimo' : 'un coupon da ' + eur(COUPON_VALORE)) + '<small>Il coupon si usa con la card cliente: registrazione gratuita in negozio, bastano 30 secondi. Vale in tutti i nostri punti vendita e con la card accumuli anche i punti fedeltà.</small>' +
+      '<label class="reg-chk"><input type="checkbox" id="o-reg"' + (REG_CARD ? ' checked' : '') + ' onchange="REG_CARD = this.checked"><span>🪪 Non ho ancora la card: registratemi quando ritiro / ricevo l\'ordine</span></label>';
   }
   function apriPagamenti() {
     $('pay-lista').innerHTML = FEDELTA.concat(PAGAMENTI).map(p => '<li>' + icoPag(p) + '<span>' + esc(p.testo) + '</span></li>').join('');
