@@ -285,6 +285,19 @@
   .kpi div { background: #f5f5f3; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 11px; color: var(--mute); }
   .kpi b { display: block; font-size: 20px; color: var(--ink); }
   table.st { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 14px; }
+  .st-wrap { overflow-x: auto; } .st-wrap table.st { min-width: 420px; }
+  .st-per { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 0; }
+  .st-per button { border: 1px solid #ddd; background: #fff; border-radius: 16px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .st-per button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .kpi i { display: block; font-style: normal; font-weight: 800; font-size: 11px; margin-top: 2px; color: var(--mute); }
+  .kpi i.su { color: #16a34a; } .kpi i.giu { color: #dc2626; }
+  .fn { margin: 6px 0; } .fn-t { display: flex; justify-content: space-between; font-size: 13px; } .fn-t small { color: var(--mute); font-weight: 600; }
+  .fn-b { height: 12px; background: #f1f1ef; border-radius: 6px; overflow: hidden; margin-top: 3px; } .fn-b i { display: block; height: 100%; background: #25D366; border-radius: 6px; }
+  .bar-g { display: flex; align-items: flex-end; gap: 2px; height: 90px; margin: 8px 0 4px; }
+  .bar-g div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+  .bar-g i { display: block; width: 100%; background: #8b5cf6; border-radius: 3px 3px 0 0; }
+  .bar-g span { font-size: 9px; color: var(--mute); margin-top: 2px; }
+  .st-det summary { cursor: pointer; font-weight: 800; font-size: 13px; margin: 8px 0; }
   table.st th, table.st td { padding: 6px 4px; border-bottom: 1px solid #eee; text-align: left; } table.st .n { text-align: right; font-variant-numeric: tabular-nums; }
   table.st th { font-size: 11px; color: var(--mute); text-transform: uppercase; }
   .oa { border: 1px solid #e5e5e5; border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 13px; }
@@ -542,8 +555,12 @@
   // ===== VISITE =====
   let VID = lsGet(VID_KEY);
   if (!VID) { VID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); lsSet(VID_KEY, VID); }
+  // Telefoni delle commesse: aperto una volta con &staff=1 non registrano più visite (&staff=0 per tornare a contarle)
+  if (params.get('staff') === '1') lsSet('b2c_staff', '1');
+  if (params.get('staff') === '0') { try { localStorage.removeItem('b2c_staff'); } catch (e) {} }
   function traccia(evento, dettaglio) {
     if (ADMIN) return;   // le tue visite da amministratore non contano
+    if (lsGet('b2c_staff') === '1') return;   // telefono di una commessa
     try {
       const q = new URLSearchParams({ action: 'b2cview', e: evento, n: dettaglio || '', v: VID, m: FONTE, _: Date.now() });
       fetch(API_URL + '?' + q, { mode: 'no-cors', keepalive: true }).catch(() => {});
@@ -1713,22 +1730,69 @@
 
   // ===== STATISTICHE (solo con ?c=CODICE-ADMIN) =====
   if (ADMIN) $('admin-bar').classList.add('show');
-  function apriStatistiche() {
-    $('v-stat').classList.add('show'); $('stat-corpo').textContent = 'Caricamento…';
-    fetch(API_URL + '?action=b2cstats&cli=' + encodeURIComponent(ADMIN)).then(r => r.json()).then(d => {
+  let STAT_GIORNI = 7;
+  function apriStatistiche(giorni) {
+    if (giorni !== undefined) STAT_GIORNI = giorni;
+    $('v-stat').classList.add('show'); $('stat-corpo').innerHTML = 'Caricamento…';
+    fetch(API_URL + '?action=b2cstats&giorni=' + STAT_GIORNI + '&cli=' + encodeURIComponent(ADMIN)).then(r => r.json()).then(d => {
       if (!d.ok) { $('stat-corpo').innerHTML = '<p class="errore">' + esc(d.error || 'Errore') + '</p>'; return; }
-      const t = d.totali, conv = t.visitatori ? (t.ordini / t.visitatori * 100).toFixed(1) : '0';
-      const tab = (cols, rows) => '<table class="st"><thead><tr>' + cols.map((c, i) => `<th class="${i ? 'n' : ''}">${c}</th>`).join('') + '</tr></thead><tbody>' +
-        rows.map(r => '<tr>' + r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+      const t = d.totali, P = d.prec;
+      const tab = (cols, rows) => '<div class="st-wrap"><table class="st"><thead><tr>' + cols.map((c, i) => `<th class="${i ? 'n' : ''}">${c}</th>`).join('') + '</tr></thead><tbody>' +
+        rows.map(r => '<tr>' + r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+      const pc = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—';
+      // variazione rispetto al periodo precedente (stessa durata)
+      const delta = (k) => {
+        if (!P) return '';
+        const a = Number(t[k]) || 0, b = Number(P[k]) || 0;
+        if (!a && !b) return '';
+        if (!b) return '<i class="su">nuovo</i>';
+        const v = Math.round((a - b) / b * 100);
+        return `<i class="${v > 0 ? 'su' : v < 0 ? 'giu' : ''}">${v > 0 ? '▲ +' : v < 0 ? '▼ ' : '= '}${v}%</i>`;
+      };
+      const kpi = (k, label, fmt) => `<div><b>${fmt ? fmt(t[k] || 0) : (t[k] || 0)}</b>${label}${delta(k)}</div>`;
+      // percorso del cliente: barre proporzionali ai visitatori
+      const F = d.percorso || {}, fmax = Math.max(1, F.visitatori || 0);
+      const passo = (n, label, rif) => `<div class="fn"><div class="fn-t"><span>${label}</span><b>${n}${rif !== undefined ? ' <small>(' + pc(n, rif) + ')</small>' : ''}</b></div><div class="fn-b"><i style="width:${Math.max(2, n / fmax * 100)}%"></i></div></div>`;
+      // barre orarie e settimanali
+      const barre = (vals, etich) => { const m = Math.max(1, ...vals); return `<div class="bar-g">${vals.map((v, i) => `<div title="${etich[i]}: ${v}"><i style="height:${Math.max(2, v / m * 100)}%"></i><span>${etich[i]}</span></div>`).join('')}</div>`; };
+      const ore = d.ore || [], sett = d.settimana || [];
+      const oraTop = ore.length ? ore.indexOf(Math.max(...ore)) : -1;
+      const GG = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+      const ggTop = sett.length ? sett.indexOf(Math.max(...sett)) : -1;
+      const periodi = [[7, '7 giorni'], [30, '30 giorni'], [90, '3 mesi'], [0, 'Tutto']];
       $('stat-corpo').innerHTML = `<h2 style="margin:0 40px 6px 0">📊 Statistiche B2C</h2>
-        <div class="kpi"><div><b>${t.visite}</b>visite</div><div><b>${t.visitatori}</b>visitatori</div><div><b>${t.prodottiAperti}</b>schede aperte</div>
-        <div><b>${t.articoliInCarrello}</b>aggiunte al carrello</div><div><b>${t.whatsapp || 0}</b>richieste WhatsApp dalla scheda</div><div><b>${t.ordini}</b>ordini (${conv}%)</div><div><b>${eur(t.valoreOrdini)}</b>valore ordini</div></div>
-        <p class="stat-h">Ultimi giorni</p>${tab(['Giorno', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], d.giorni.map(g => [dataIt(g.giorno), g.visite, g.visitatori, g.whatsapp || 0, g.ordini]))}
-        <p class="stat-h">Da dove arrivano (?fonte=…)</p>${tab(['Origine', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], d.origini.map(o => [o.origine, o.visite, o.visitatori, o.whatsapp || 0, o.ordini]))}
-        <p class="stat-h">Prodotti più guardati</p>${tab(['Prodotto', 'Aperture', 'Carrello', 'WhatsApp'], d.prodotti.map(p => [p.nome, p.aperture, p.carrelli, p.whatsapp || 0]))}
-        <p class="stat-h">Etichette (#) più viste</p>${tab(['Etichetta', 'Viste', 'Carrello'], (d.tag || []).map(t => ['#' + t.tag, t.viste, t.carrelli]))}
+        <div class="st-per">${periodi.map(x => `<button class="${x[0] === STAT_GIORNI ? 'on' : ''}" onclick="apriStatistiche(${x[0]})">${x[1]}</button>`).join('')}</div>
+        ${P ? '<p class="nota" style="margin:4px 0 0">Le frecce confrontano con i ' + STAT_GIORNI + ' giorni precedenti.</p>' : ''}
+        <div class="kpi">${kpi('visitatori', 'visitatori')}${kpi('visite', 'visite')}${kpi('prodottiAperti', 'schede aperte')}
+          ${kpi('whatsapp', 'richieste WhatsApp')}${kpi('articoliInCarrello', 'aggiunte al carrello')}${kpi('ordini', 'ordini')}</div>
+        <div class="kpi" style="grid-template-columns:1fr 1fr">${kpi('valoreOrdini', 'valore ordini', eur)}<div><b>${pc(F.interesse || 0, F.visitatori || 0)}</b>visitatori che chiedono o mettono nel carrello</div></div>
+
+        <p class="stat-h">🧭 Percorso dei clienti</p>
+        ${passo(F.visitatori || 0, '👀 Entrano nel catalogo')}${passo(F.schede || 0, '📄 Aprono almeno un prodotto', F.visitatori || 0)}
+        ${passo(F.interesse || 0, '💬 Chiedono su WhatsApp o mettono nel carrello', F.visitatori || 0)}${passo(F.ordini || 0, '✅ Inviano un ordine dal carrello', F.visitatori || 0)}
+        <p class="nota">Il passo dove la barra cala di più è quello da migliorare (prodotti in vetrina, prezzi, foto, chiarezza del pulsante).</p>
+
+        <p class="stat-h">📣 Canali: da dove arrivano e quanto rendono</p>
+        ${tab(['Canale', 'Visitatori', 'Aprono prodotti', 'Interessati', 'WhatsApp', 'Ordini', 'Resa'], (d.canali || []).map(c => [c.canale, c.visitatori, c.schede, c.interesse, c.whatsapp, c.ordini, c.visitatori ? pc(c.interesse, c.visitatori) : '—']))}
+        <p class="nota">Resa = visitatori del canale che chiedono su WhatsApp o mettono nel carrello.</p>
+
+        ${(d.negozi || []).length ? `<p class="stat-h">🏪 Ordini per punto vendita</p>${tab(['Punto vendita', 'Ordini', 'Evasi', 'Valore'], d.negozi.map(n => [n.negozio, n.ordini, n.evasi, eur(n.valore)]))}` : ''}
+
+        <p class="stat-h">🕐 Quando guardano il catalogo</p>
+        ${barre(ore, ore.map((_, i) => String(i)))}
+        ${oraTop >= 0 && Math.max(...ore) > 0 ? `<p class="nota">Ora con più visite: <b>${oraTop}:00–${oraTop + 1}:00</b>. È il momento migliore per pubblicare offerte e storie.</p>` : ''}
+        ${barre(sett, GG)}
+        ${ggTop >= 0 && Math.max(...sett) > 0 ? `<p class="nota">Giorno con più visite: <b>${['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'][ggTop]}</b>.</p>` : ''}
+
+        <p class="stat-h">🔥 Prodotti: chi li guarda e chi li chiede</p>
+        ${tab(['Prodotto', 'Aperture', 'Persone', 'WhatsApp', 'Carrello', 'Interesse'], (d.prodotti || []).map(x => [x.nome, x.aperture, x.persone === undefined ? '—' : x.persone, x.whatsapp || 0, x.carrelli, x.interesse === undefined ? '—' : String(x.interesse).replace('.', ',') + '%']))}
+        <p class="nota">Molte aperture e interesse basso: controlla prezzo, foto e taglie di quel prodotto.</p>
+
+        <p class="stat-h">📅 Giorno per giorno</p>${tab(['Giorno', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], (d.giorni || []).map(g => [dataIt(g.giorno), g.visite, g.visitatori, g.whatsapp || 0, g.ordini]))}
+        <p class="stat-h">Etichette (#) più viste</p>${tab(['Etichetta', 'Viste', 'Carrello'], (d.tag || []).map(x => ['#' + x.tag, x.viste, x.carrelli]))}
         <p class="stat-h">Misure più richieste (aggiunte al carrello)</p>${tab(['Misura', 'Richieste'], (d.misure || []).map(m => [m.misura, m.richieste]))}
-        <p class="nota">Per distinguere i canali aggiungi al link ?fonte=instagram, ?fonte=whatsapp, ?fonte=qr-negozio…</p>`;
+        <details class="st-det"><summary>Dettaglio delle origini (?fonte=…)</summary>${tab(['Origine', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], (d.origini || []).map(o => [o.origine, o.visite, o.visitatori, o.whatsapp || 0, o.ordini]))}</details>
+        <p class="nota">Per non contare le visite delle commesse, apri una volta il catalogo dal loro telefono aggiungendo <b>&amp;staff=1</b> al link: da quel telefono le visite non verranno più registrate (<b>&amp;staff=0</b> per tornare a contarle).</p>`;
     }).catch(() => { $('stat-corpo').innerHTML = '<p class="errore">Non riesco a leggere le statistiche.</p>'; });
   }
 
