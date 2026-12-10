@@ -1010,7 +1010,7 @@
       if (!e.disponibile) return;
       let sc = 0;
       e.tags.forEach(t => { if (me.tags.has(t)) sc += (me.hash.has(t) && e.hash.has(t)) ? 2 : 1; });
-      if (sc >= 2) out.push([k2, sc + (e.catalogo === me.catalogo ? 0.5 : 0)]);
+      if (sc >= 1) out.push([k2, sc + (e.catalogo === me.catalogo ? 0.5 : 0)]);   // anche affinità più leggere, in coda
     });
     return out.sort((a, b) => b[1] - a[1]).slice(0, max || 12).map(x => x[0]);
   }
@@ -2776,7 +2776,7 @@
     const pos = {}; sim.forEach((k, i) => { pos[k] = i; });
     const gruppi = groupProducts(PRODUCTS.filter(p => pos.hasOwnProperty(String(p.codiceProdotto || p.id))))
       .sort((a, b) => pos[String(a.codiceProdotto || a.variants[0].id)] - pos[String(b.codiceProdotto || b.variants[0].id)]);
-    return `<div class="simili"><h4>Prodotti simili</h4><div class="simili-row">${gruppi.map(s => {
+    return `<div class="simili"><h4>✨ Ti potrebbe interessare</h4><div class="simili-row">${gruppi.map(s => {
       const k = String(s.codiceProdotto || s.variants[0].id);
       const img = (s.immagini && s.immagini[0]) || s.immagine || 'https://via.placeholder.com/300x200?text=Foto';
       return `<button class="sim-card" data-k="${escHtml(k)}"><img src="${escHtml(img)}" alt="" loading="lazy"><div class="sim-nome">${escHtml(s.nome)}</div><div class="sim-prezzo">${PREZZI ? priceHtml(s) : escHtml(s.catalogo || '')}</div></button>`;
