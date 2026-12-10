@@ -296,6 +296,14 @@
   .abb-box { border: 2px dashed #8b5cf6; background: #faf7ff; border-radius: 14px; padding: 10px 12px; margin: 16px 0 0; }
   .abb-t { font-weight: 800; font-size: 13px; color: #5b21b6; margin-bottom: 6px; }
   .abb-h { display: flex; align-items: center; gap: 10px; }
+  /* Ti potrebbe interessare */
+  .tpi { margin: 18px 0 4px; } .tpi h4 { margin: 0 0 8px; font-size: 15px; }
+  .tpi-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  .tpi-c { flex: 0 0 118px; scroll-snap-align: start; border: 1px solid #e5e5e5; background: #fff; border-radius: 12px; padding: 0 0 8px; text-align: left; cursor: pointer; overflow: hidden; font: inherit; }
+  .tpi-c img { display: block; width: 100%; height: 118px; object-fit: cover; background: #eee; }
+  .tpi-c b { display: block; font-size: 12px; line-height: 1.25; margin: 6px 8px 2px; max-height: 2.5em; overflow: hidden; }
+  .tpi-c small { display: block; margin: 0 8px; font-size: 12px; }
+  .tpi-c .neg { color: #2e7d32; font-weight: 700; font-size: 11px; }
   .abb-h img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; background: #eee; }
   .abb-h > div { flex: 1; font-size: 13px; }
   .abb-apri, .abb-msg button { border: 1px solid #8b5cf6; background: #fff; color: #5b21b6; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -1147,10 +1155,36 @@
       ${g.abb.map(h => `<div class="abb-box"><div class="abb-t">🧩 Si abbina con</div>
         <div class="abb-h"><img src="${esc(h.imgs[0] || '')}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(h.nome)}</b><br><small>${prezzoHtml(h)}</small></div>
         <button class="abb-apri" data-abb="${esc(h.key)}">Vedi</button></div>
-        <div class="taglie">${h.esaurito ? '<p class="nota">Al momento esaurito</p>' : '<h4>Aggiungi anche ' + esc(h.nome) + ' (scegli la stessa taglia)</h4>' + taglieHtml(h)}</div></div>`).join('')}`;
+        <div class="taglie">${h.esaurito ? '<p class="nota">Al momento esaurito</p>' : '<h4>Aggiungi anche ' + esc(h.nome) + ' (scegli la stessa taglia)</h4>' + taglieHtml(h)}</div></div>`).join('')}
+      ${tiPotrebbeHtml(g)}`;
     corpo.scrollTop = dall ? 0 : st;
     aggiornaPulsantiProdotto();
     preparaFoto(g);
+  }
+  // ===== TI POTREBBE INTERESSARE: prodotti affini a quello aperto =====
+  // Punteggio: hashtag in comune (2), altre etichette in comune (1), stesso tipo (2), stessa categoria (1),
+  // disponibile nel negozio del link (1), in offerta (0.5), etichette che il cliente guarda spesso (fino a 1)
+  function prodottiAffini(g, max) {
+    const mie = new Set(g.tags), hash = new Set(g.hashtag);
+    const maxP = Math.max(1, ...Object.values(PROF.t || {}));
+    return GRUPPI.filter(h => h !== g && !h.esaurito && g.abb.indexOf(h) < 0).map(h => {
+      let sc = 0;
+      h.tags.forEach(t => { if (mie.has(t)) sc += hash.has(t) && h.hashtag.indexOf(t) >= 0 ? 2 : 1; });
+      if (g.tipo && h.tipo === g.tipo) sc += 2;
+      if (h.categoria === g.categoria) sc += 1;
+      if (sc < 2) return null;
+      if (inNeg(h)) sc += 1;
+      if (scontoAttivo(h)) sc += 0.5;
+      sc += Math.min(1, h.tags.reduce((t, x) => t + ((PROF.t || {})[x] || 0), 0) / maxP / 3);
+      return [h, sc];
+    }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, max || 8).map(x => x[0]);
+  }
+  function tiPotrebbeHtml(g) {
+    const lista = prodottiAffini(g, 8);
+    if (!lista.length) return '';
+    return `<div class="tpi"><h4>✨ Ti potrebbe interessare</h4><div class="tpi-row">${lista.map(h => `
+      <button class="tpi-c" data-abb="${esc(h.key)}"><img src="${esc(h.imgs[0] || '')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <b>${esc(h.nome)}</b><small>${prezzoHtml(h)}</small>${inNeg(h) ? `<small class="neg">🏪 in negozio</small>` : ''}</button>`).join('')}</div></div>`;
   }
   function apriAbbinato(k) {
     if (!GRUPPI.some(x => x.key === k)) return;
