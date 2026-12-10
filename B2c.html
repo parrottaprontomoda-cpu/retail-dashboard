@@ -1681,10 +1681,10 @@
         rows.map(r => '<tr>' + r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
       $('stat-corpo').innerHTML = `<h2 style="margin:0 40px 6px 0">📊 Statistiche B2C</h2>
         <div class="kpi"><div><b>${t.visite}</b>visite</div><div><b>${t.visitatori}</b>visitatori</div><div><b>${t.prodottiAperti}</b>schede aperte</div>
-        <div><b>${t.articoliInCarrello}</b>aggiunte al carrello</div><div><b>${t.ordini}</b>ordini (${conv}%)</div><div><b>${eur(t.valoreOrdini)}</b>valore ordini</div></div>
-        <p class="stat-h">Ultimi giorni</p>${tab(['Giorno', 'Visite', 'Visitatori', 'Ordini'], d.giorni.map(g => [dataIt(g.giorno), g.visite, g.visitatori, g.ordini]))}
-        <p class="stat-h">Da dove arrivano (?fonte=…)</p>${tab(['Origine', 'Visite', 'Visitatori', 'Ordini'], d.origini.map(o => [o.origine, o.visite, o.visitatori, o.ordini]))}
-        <p class="stat-h">Prodotti più guardati</p>${tab(['Prodotto', 'Aperture', 'Carrello'], d.prodotti.map(p => [p.nome, p.aperture, p.carrelli]))}
+        <div><b>${t.articoliInCarrello}</b>aggiunte al carrello</div><div><b>${t.whatsapp || 0}</b>richieste WhatsApp dalla scheda</div><div><b>${t.ordini}</b>ordini (${conv}%)</div><div><b>${eur(t.valoreOrdini)}</b>valore ordini</div></div>
+        <p class="stat-h">Ultimi giorni</p>${tab(['Giorno', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], d.giorni.map(g => [dataIt(g.giorno), g.visite, g.visitatori, g.whatsapp || 0, g.ordini]))}
+        <p class="stat-h">Da dove arrivano (?fonte=…)</p>${tab(['Origine', 'Visite', 'Visitatori', 'WhatsApp', 'Ordini'], d.origini.map(o => [o.origine, o.visite, o.visitatori, o.whatsapp || 0, o.ordini]))}
+        <p class="stat-h">Prodotti più guardati</p>${tab(['Prodotto', 'Aperture', 'Carrello', 'WhatsApp'], d.prodotti.map(p => [p.nome, p.aperture, p.carrelli, p.whatsapp || 0]))}
         <p class="stat-h">Etichette (#) più viste</p>${tab(['Etichetta', 'Viste', 'Carrello'], (d.tag || []).map(t => ['#' + t.tag, t.viste, t.carrelli]))}
         <p class="stat-h">Misure più richieste (aggiunte al carrello)</p>${tab(['Misura', 'Richieste'], (d.misure || []).map(m => [m.misura, m.richieste]))}
         <p class="nota">Per distinguere i canali aggiungi al link ?fonte=instagram, ?fonte=whatsapp, ?fonte=qr-negozio…</p>`;
