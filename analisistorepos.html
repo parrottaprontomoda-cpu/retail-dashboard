@@ -1654,6 +1654,30 @@ Struttura la tua risposta esplicitamente in questi 4 punti:
         });
     }
 
+    // ---------------------------------------------------------------
+    // AGGIORNAMENTO AUTOMATICO OGNI 3 ORE (senza scelta veloce/completo)
+    // Usa il veloce, che passa da solo al completo se trova righe modificate.
+    // ---------------------------------------------------------------
+    const AUTO_REFRESH_MS = 3 * 60 * 60 * 1000;
+
+    function autoRefreshWhenReady() {
+        const start = Date.now();
+        (function wait() {
+            if (!refreshBusy && rawData.length > 0) { quickRefresh(); return; }
+            if (Date.now() - start < 120000) setTimeout(wait, 300);
+        })();
+    }
+
+    async function checkAutoRefresh() {
+        if (refreshBusy || document.hidden || rawData.length === 0) return;
+        const cached = await loadCache();
+        if (!cached || !cached.ts || Date.now() - cached.ts > AUTO_REFRESH_MS) quickRefresh();
+    }
+
+    // Pagina lasciata aperta o riaperta dal cellulare: controlla di nuovo
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAutoRefresh(); });
+    setInterval(checkAutoRefresh, 10 * 60 * 1000);
+
     async function loadData(forceRefresh) {
         setRefreshButton(true, 'Caricamento...');
 
@@ -1667,6 +1691,8 @@ Struttura la tua risposta esplicitamente in questi 4 punti:
                 updateCacheStatus(cached.ts, true);
                 // Cache salvata senza anagrafiche clienti (es. download DBCLI fallito): le riscarica da sola
                 if (!cached.clientsCsv) refreshClientsOnly();
+                // Dati più vecchi di 3 ore: aggiornamento automatico senza chiedere nulla
+                if (!cached.ts || Date.now() - cached.ts > AUTO_REFRESH_MS) autoRefreshWhenReady();
                 return;
             } else {
                 console.log("⚠️ Cache assente, scaduta o link modificati. Necessario download da rete.");
