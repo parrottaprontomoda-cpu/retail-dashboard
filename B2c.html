@@ -2045,6 +2045,8 @@
       console.log('[carico] tempi', Object.assign({ pagina: Date.now() - t0 }, tm));
       preparaCarico(q, codice, bd, sc);
       disegnaCarico(messaggio);
+      // nessuna foto trovata: si propone subito di aprire il gestionale delle immagini (non al ritorno da lì, per non chiederlo due volte)
+      if (!CR.soloB2B && CR.varianti.length && !CR.fotoTutte.length && !String(messaggio || '').startsWith('📷')) chiediGestioneImmagini();
       avviso('⏱ ' + sec(Date.now() - t0) + (tm.totale != null ? ' · BIGDATA ' + sec(tm.bigdata) + ' · catalogo ' + sec(tm.catalogo) + ' · foto ' + sec(tm.foto) : ''), 8000);
     } catch (e) {
       $('car-ris').innerHTML = '<p class="errore">' + esc(e.message === 'Failed to fetch' ? 'Server non raggiungibile: hai pubblicato la nuova versione dello script?' : e.message) + '</p>';
@@ -2197,6 +2199,26 @@
     const el = $('car-prev-txt'); if (!el) return;
     el.textContent = p > 0 && s > 0 && s < 100 ? 'Il cliente vedrà ' + eur(p * (1 - s / 100)) + ' (prima ' + eur(p) + ')' : '';
   }
+  function chiediGestioneImmagini() {
+    let d = $('ask-img');
+    if (!d) {
+      d = document.createElement('div'); d.id = 'ask-img';
+      d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+      d.innerHTML = `<div style="background:#fff;border-radius:18px;max-width:360px;width:100%;padding:22px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+        <div style="font-size:40px;line-height:1">📷</div>
+        <h3 style="margin:8px 0 6px">Nessuna immagine trovata</h3>
+        <p style="margin:0 0 16px;color:#666;font-size:14px" id="ask-img-txt"></p>
+        <div style="display:flex;gap:8px"><button type="button" class="btn sec" style="flex:1" id="ask-img-no">No</button>
+        <button type="button" class="btn" style="flex:1" id="ask-img-si">Sì, apri</button></div></div>`;
+      document.body.appendChild(d);
+      d.addEventListener('click', e => { if (e.target === d) d.remove(); });
+      $('ask-img-no').onclick = () => d.remove();
+      $('ask-img-si').onclick = () => { d.remove(); apriGestioneImmagini(); };   // il clic sul pulsante permette di aprire la nuova scheda
+    }
+    $('ask-img-txt').innerHTML = 'Per <b>' + esc(CR.codice) + '</b> non ci sono foto.<br>Vuoi aprire il gestionale delle immagini?';
+    setTimeout(() => { const b = $('ask-img-si'); if (b) b.focus(); }, 50);
+  }
+
   let FOTO_IN_ATTESA = false;   // aperto il carico immagini da un prodotto senza foto: al ritorno si cercano di nuovo
   function apriGestioneImmagini() {
     const u = new URL((CR && CR.bd && CR.bd.appImmagini) || APP_IMMAGINI);
