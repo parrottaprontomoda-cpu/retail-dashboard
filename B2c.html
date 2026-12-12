@@ -90,6 +90,14 @@
   .scorri { overflow-y: auto; padding: 16px; flex: 1; -webkit-overflow-scrolling: touch; }
   .galleria { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
   .galleria img { width: 100%; height: 300px; object-fit: contain; display: block; padding: 8px; }
+  /* video YouTube nella scheda prodotto */
+  .video-box { position: relative; margin-top: 10px; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+  .video-box.vert { aspect-ratio: 9 / 16; max-height: 72vh; margin-left: auto; margin-right: auto; }
+  .video-box img, .video-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+  .video-box button { position: absolute; inset: 0; width: 100%; border: none; background: rgba(0,0,0,.25); color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .video-box button b { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 26px; padding-left: 4px; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+  .badge-video { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.75); color: #fff; font-weight: 800; font-size: 10.5px; padding: 4px 8px; border-radius: 8px; }
+  .car-video { width: 100%; }
   .g-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; cursor: pointer; }
   .g-btn.p { left: 8px; } .g-btn.n { right: 8px; }
   .punti { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 5px; }
@@ -660,6 +668,23 @@
   // chi è già passato le ha anche salvate sul telefono. Si usano in formato ridotto (300 px).
   const ANTEPRIME_KEY = 'b2c_anteprime_v1';
   const ANTEPRIME_FISSE = [];   // facoltativo: indirizzi di foto da mostrare se lo script non risponde
+  // ===== VIDEO YOUTUBE =====
+  // Il link del video sta nella stessa cella delle foto (una riga in più): qui lo riconosco e lo separo dalle foto.
+  function ytId(u) {
+    const m = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(String(u || ''));
+    return m ? m[1] : '';
+  }
+  const ytVerticale = u => /\/shorts\//.test(String(u || ''));
+  const ytCopertina = id => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+  function videoHtml(u) {
+    const id = ytId(u); if (!id) return '';
+    return `<div class="video-box${ytVerticale(u) ? ' vert' : ''}"><img src="${ytCopertina(id)}" alt="" loading="lazy">
+      <button type="button" onclick="avviaVideo(this.parentNode, '${id}')"><b>▶</b>Guarda il video</button></div>`;
+  }
+  function avviaVideo(box, id) {
+    box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video del prodotto"></iframe>';
+    try { traccia('video', APERTO); } catch (e) {}
+  }
   function miniatura(u, w) {
     u = String(u || '').trim(); w = w || 300;
     let m = /^https:\/\/lh3\.googleusercontent\.com\/([^?#]+?)(=[\w-]+)?$/.exec(u);
@@ -675,7 +700,7 @@
     const box = $('ld-sfondo');
     if (!box || MOSAICO || !urls || urls.length < 2) return;
     const visti = new Set(), lista = [];
-    urls.forEach(x => { const o = typeof x === 'string' ? { u: x, n: '' } : (x || {}); const u = miniatura(o.u, 600); if (u && !visti.has(u)) { visti.add(u); lista.push({ u, n: String(o.n || '') }); } });
+    urls.forEach(x => { const o = typeof x === 'string' ? { u: x, n: '' } : (x || {}); if (ytId(o.u)) return; const u = miniatura(o.u, 600); if (u && !visti.has(u)) { visti.add(u); lista.push({ u, n: String(o.n || '') }); } });
     lista.length = Math.min(lista.length, 30);
     const slide = [...box.querySelectorAll('.sl')], ok = new Array(lista.length).fill(false);
     let k = 0, pos = -1, partita = false;
@@ -790,10 +815,11 @@
       (g.negozi = g.negozi || []);
       (p.negoziAuto || []).concat(p.negoziMan || []).forEach(n => { if (g.negozi.indexOf(n) < 0) g.negozi.push(n); });
       if ((p.dataCarico || '') > g.dataCarico) g.dataCarico = p.dataCarico || '';
-      (p.immagini && p.immagini.length ? p.immagini : [p.immagine]).forEach(u => { if (u && g.imgs.indexOf(u) < 0) g.imgs.push(u); });
+      (p.immagini && p.immagini.length ? p.immagini : [p.immagine]).forEach(u => { if (!u) return; if (ytId(u)) { if (!g.video) g.video = u; } else if (g.imgs.indexOf(u) < 0) g.imgs.push(u); });
       VAR[p.id] = { p, g };
     });
     GRUPPI = [...mappa.values()];
+    GRUPPI.forEach(g => { if (!g.imgs.length && g.video) g.imgs.push(ytCopertina(ytId(g.video))); });   // solo video: la copertina fa da foto
     // abbinamenti (es. felpa + pantalone): valgono nei due sensi anche se scritti su un solo prodotto
     const perCod = {}; GRUPPI.forEach(g => { perCod[g.key.toUpperCase()] = g; });
     GRUPPI.forEach(g => (g.abbDir || []).forEach(c => {
@@ -1032,7 +1058,7 @@
     box.innerHTML = '<h2>🆕 Appena arrivati <small>' + lista.length + (lista.length === 1 ? ' novità' : ' novità') + '</small></h2><div class="riga-pt">' + lista.map(g => {
       const s = scontoAttivo(g);
       return `<div class="card" data-k="${esc(g.key)}"><div class="foto"><img loading="lazy" decoding="async" src="${esc(g.imgs[0] || '')}" alt="${esc(g.nome)}" onerror="this.onerror=null;this.style.visibility='hidden'">
-        ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}<span class="badge-nuovo">NUOVO</span></div>
+        ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}<span class="badge-nuovo">NUOVO</span>${g.video ? '<span class="badge-video">▶ Video</span>' : ''}</div>
         <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div><div class="scopri">Scopri di più</div></div></div>`;
     }).join('') + '</div>';
     box.classList.add('show');
@@ -1048,7 +1074,7 @@
     box.innerHTML = '<h2>✨ Scelti per te' + (CHI && CHI.generi ? ' <small style="font-weight:600;color:var(--mute)">· ' + esc(riassuntoChi()) + '</small><button class="mod-chi" onclick="apriChi()">Modifica</button>' : '') + '</h2><div class="riga-pt">' + lista.map(({ g, taglia }) => {
       const s = scontoAttivo(g);
       return `<div class="card" data-k="${esc(g.key)}" data-pt="1"><div class="foto"><img loading="lazy" decoding="async" src="${esc(g.imgs[0] || '')}" alt="${esc(g.nome)}" onerror="this.onerror=null;this.style.visibility='hidden'">
-        ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}</div>
+        ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}${g.video ? '<span class="badge-video">▶ Video</span>' : ''}</div>
         <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div>${taglia ? `<div class="taglia-pt">✔ Disponibile in ${esc(taglia)}</div>` : ''}<div class="scopri">Scopri di più</div></div></div>`;
     }).join('') + '</div>';
     box.classList.add('show');
@@ -1110,6 +1136,7 @@
           ${!g.esaurito && g.ultimi ? '<span class="badge-ultimi">Ultimi pezzi</span>' : ''}
           ${!g.esaurito && g.nuovo ? '<span class="badge-nuovo">NUOVO</span>' : ''}
           ${g.esaurito ? '<div class="esaurito">ESAURITO</div>' : ''}
+          ${g.video ? `<span class="badge-video" style="left:8px;right:auto${!g.esaurito && g.nuovo ? ';bottom:38px' : ''}">▶ Video</span>` : ''}
           <button class="condividi" data-share="${esc(g.key)}" aria-label="Condividi su WhatsApp" title="Condividi su WhatsApp">📲</button></div>
         <div class="corpo"><h3>${esc(g.nome)}</h3>
           <div class="meta">${esc(g.brand)}</div>
@@ -1179,6 +1206,7 @@
         ${nI > 1 ? `<button class="g-btn p" data-a="gp">‹</button><button class="g-btn n" data-a="gn">›</button>
           <div class="punti">${g.imgs.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
       </div>
+      ${g.video ? videoHtml(g.video) : ''}
       ${ADMIN ? `<button class="btn-mod" data-a="modifica">✏️ Modifica prodotto</button>` : ''}
       <h2>${esc(g.nome)}</h2>
       <div class="meta" style="color:var(--mute);font-size:12px">${esc(g.brand)}${g.key ? ' · Cod. ' + esc(g.key) : ''}</div>
@@ -2063,8 +2091,9 @@
     };
     const esistenti = c.origine === 'B2C' || !c.origine ? (c.immagini || []) : [];
     const gi = (bd.foto && bd.foto.tutte) || [];
-    CR.fotoEsistenti = new Set(esistenti);
-    CR.fotoTutte = esistenti.concat(gi.filter(u => esistenti.indexOf(u) < 0));
+    CR.video = esistenti.find(u => ytId(u)) || '';
+    CR.fotoEsistenti = new Set(esistenti.filter(u => !ytId(u)));
+    CR.fotoTutte = esistenti.filter(u => !ytId(u)).concat(gi.filter(u => esistenti.indexOf(u) < 0 && !ytId(u)));
     CR.fotoSel = new Set(CR.fotoTutte);
   }
 
@@ -2125,6 +2154,9 @@
         : `<p class="errore">⚠️ ${bdFoto.errore ? esc(bdFoto.errore) : bdFoto.configurato === false ? 'Gestione immagini non è collegata.' : 'Per questo prodotto non ci sono foto in Gestione immagini.'}</p>
            <div class="car-scorciatoie">${CR.bd.appImmagini ? '<button type="button" onclick="apriGestioneImmagini()">📷 Apri Gestione immagini</button>' : ''}<button type="button" onclick="cercaCarico()">🔄 Cerca di nuovo</button></div>
            <label class="spunta"><input type="checkbox" id="car-senzafoto" ${CR.senzaFoto ? 'checked' : ''}> Salva comunque senza foto</label>`}
+      <div class="car-sez">Video (facoltativo)</div>
+      <div class="campo"><label for="car-video">🎬 Link del video YouTube</label><input id="car-video" class="car-video" inputmode="url" value="${esc(CR.video || '')}" placeholder="es. https://youtube.com/shorts/…" oninput="CR.video = this.value.trim()">
+        <p class="nota" style="margin:4px 0 0">Carica il video su YouTube come <b>Non in elenco</b> e incolla qui il link. Compare nella scheda prodotto sotto le foto. Lascia vuoto per non mettere video.</p></div>
       <div class="car-sez">Dati del prodotto</div>
       <div class="griglia2">
         <div class="campo largo"><label for="car-nome">Nome prodotto (titolo)</label><input id="car-nome" value="${esc(f.nome)}"></div>
@@ -2202,11 +2234,13 @@
       const L = CR.liste, cat = valoreLista('car-cat', L.categorie);
       if (!cat) { err('Scegli la categoria (o aggiungine una nuova).'); $('car-cat').focus(); return; }
       const foto = CR.fotoTutte.filter(u => CR.fotoSel.has(u));
+      const video = (($('car-video') || {}).value || '').trim();
+      if (video && !ytId(video)) { err('Il link del video non è di YouTube: copialo da YouTube con "Condividi" → "Copia link".'); $('car-video').focus(); return; }
       const aggiungeB2C = sel.some(v => !v.bloccato);
       if (aggiungeB2C && !foto.length && !(CR.senzaFoto || ($('car-senzafoto') && $('car-senzafoto').checked))) { err('Mancano le foto: caricale in Gestione immagini o spunta "Salva comunque senza foto".'); return; }
       Object.assign(body, { nome: $('car-nome').value.trim(), descrizione: $('car-descr').value.trim(), categoria: cat,
         brand: valoreLista('car-brand', L.brand), tipo: valoreLista('car-tipo', L.tipi), materiale: valoreLista('car-mat', L.materiali),
-        prevendita: $('car-prev').checked, immagini: foto });
+        prevendita: $('car-prev').checked, immagini: video ? foto.concat([video]) : foto });
     }
     const b = $('car-salva'); b.disabled = true; b.textContent = 'Salvo…';
     try {
