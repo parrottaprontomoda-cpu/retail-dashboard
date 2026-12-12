@@ -103,6 +103,17 @@
     body.compact #hubGrid > a .card-tools { width:100%; }
     #compactToggle.on { color:#0284c7; border-color:#7dd3fc; }
     body.editing #editToggle { display:none; }
+
+    /* Più usati su questo terminale */
+    #frequenti { display:none; }
+    #frequenti.on { display:block; }
+    body.editing #frequenti, body.searching #frequenti { display:none !important; }
+    .freq-chip { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:14px; background:#fff; border:1px solid #e2e8f0;
+                 box-shadow:0 1px 2px rgba(0,0,0,.04); cursor:pointer; text-align:left; min-width:0; transition:all .2s; }
+    .freq-chip:hover { border-color:#7dd3fc; box-shadow:0 8px 20px -8px rgba(2,132,199,.35); transform:translateY(-1px); }
+    .freq-ico { width:36px; height:36px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; font-size:20px; }
+    .freq-name { font-size:14px; font-weight:600; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .freq-n { font-size:11px; color:#94a3b8; }
   </style>
 </head>
 <body class="min-h-screen text-slate-800 flex flex-col items-center justify-center p-4 sm:p-8">
@@ -153,6 +164,14 @@
         <button type="button" onclick="resetOrder()" class="text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-1.5">Ripristina ordine</button>
         <button type="button" onclick="stopEdit()" class="text-sm font-semibold text-white bg-brand-600 rounded-lg px-4 py-1.5">Fatto</button>
       </div>
+    </div>
+
+    <div id="frequenti" class="mb-6">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500"><i class="ph-bold ph-lightning"></i> Più usati su questo terminale</span>
+        <button type="button" onclick="freqReset()" class="text-xs text-slate-400 hover:text-red-600 underline">Azzera</button>
+      </div>
+      <div id="freqList" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
     </div>
 
     <div id="hubGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -325,6 +344,22 @@
         </div>
       </a>
 
+      <!-- Card 12: Offerte e Promozioni (catalogo B2C) -->
+      <a data-id="b2c" data-cat="prodotti" data-keys="b2c catalogo clienti negozi offerte promozioni natale whatsapp peplo caramello parrotta point"
+         href="https://parrottaprontomoda-cpu.github.io/retail-dashboard/B2c.html?c=PA4TJ3" target="_blank" rel="noopener noreferrer"
+         class="group block bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+        <div class="w-12 h-12 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center mb-5 group-hover:bg-pink-600 group-hover:text-white transition-colors duration-300">
+          <i class="ph-fill ph-gift text-2xl"></i>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900 mb-2">Offerte e Promozioni (B2C)</h2>
+        <p class="text-sm text-slate-500 mb-6 leading-relaxed">
+          Catalogo per i clienti dei negozi: carico prodotti in offerta, promozioni e ordini via WhatsApp.
+        </p>
+        <div class="flex items-center text-pink-600 text-sm font-semibold group-hover:gap-2 transition-all">
+          Apri Catalogo <i class="ph-bold ph-arrow-right ml-1"></i>
+        </div>
+      </a>
+
     </div>
 
     <div id="noResults" class="text-center text-slate-500 py-10">
@@ -333,7 +368,7 @@
     </div>
 
     <div class="text-center mt-12 text-slate-400 text-xs font-medium uppercase tracking-wider">
-      Sistemi di Analisi e Controllo &copy; 2026 &middot; v8.1
+      Sistemi di Analisi e Controllo &copy; 2026 &middot; v8.2
     </div>
   </div>
 
@@ -675,6 +710,7 @@
       });
       if (q && first) first.classList.add("hub-first");
       $("hubSearchClear").classList.toggle("on", !!q);
+      document.body.classList.toggle("searching", !!q);   // durante la ricerca la fila dei più usati si nasconde
       $("noResultsQ").textContent = $("hubSearch").value;
       $("noResults").classList.toggle("on", shown === 0);
     }
@@ -734,6 +770,68 @@
     $("pwModal").addEventListener("click", function (e) {
       if (e.target === this) closePw();
     });
+
+    // ---------- Più usati su questo terminale (conteggio aperture salvato sul dispositivo) ----------
+    var USO_KEY = "retailhub_uso_v1";
+    var FREQ_MAX = 6;
+
+    function usoGet() { try { return JSON.parse(localStorage.getItem(USO_KEY) || "{}") || {}; } catch (e) { return {}; } }
+    function usoSet(u) { try { localStorage.setItem(USO_KEY, JSON.stringify(u)); } catch (e) {} }
+
+    function usoAdd(id) {
+      if (!id) return;
+      var u = usoGet(), r = u[id] || { n: 0, t: 0 };
+      r.n++; r.t = Date.now(); u[id] = r;
+      usoSet(u);
+      setTimeout(freqRender, 300);
+    }
+
+    // Punteggio: aperture, pesate per quanto sono recenti (dimezzano ogni 30 giorni senza uso)
+    function usoScore(r) {
+      var giorni = (Date.now() - (r.t || 0)) / 86400000;
+      return r.n * Math.pow(0.5, giorni / 30);
+    }
+
+    function freqRender() {
+      var u = usoGet(), byId = {};
+      cards().forEach(function (a) { byId[a.getAttribute("data-id")] = a; });
+      var ids = Object.keys(u).filter(function (id) { return byId[id] && u[id].n > 0; })
+        .sort(function (x, y) { return usoScore(u[y]) - usoScore(u[x]) || u[y].t - u[x].t; })
+        .slice(0, FREQ_MAX);
+      var box = $("freqList");
+      box.innerHTML = "";
+      ids.forEach(function (id) {
+        var a = byId[id];
+        var ico = a.querySelector("div.w-12");
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "freq-chip";
+        b.title = "Apri " + a.querySelector("h2").textContent.trim();
+        b.innerHTML = '<span class="freq-ico ' + (ico ? ico.className.split(" ").filter(function (c) { return /^(bg|text)-[a-z]+-(50|600)$/.test(c); }).join(" ") : "") + '">' +
+                      (a.querySelector("i") ? a.querySelector("i").outerHTML.replace("text-2xl", "") : "") + '</span>' +
+                      '<span style="min-width:0"><span class="freq-name" style="display:block">' + ordEsc(a.querySelector("h2").textContent.trim()) + '</span>' +
+                      '<span class="freq-n">' + u[id].n + (u[id].n === 1 ? " apertura" : " aperture") + '</span></span>';
+        b.onclick = function () { a.click(); };
+        box.appendChild(b);
+      });
+      $("frequenti").classList.toggle("on", ids.length > 0);
+    }
+
+    function freqReset() {
+      if (!confirm("Azzerare l'elenco dei più usati su questo terminale?")) return;
+      try { localStorage.removeItem(USO_KEY); } catch (e) {}
+      freqRender();
+    }
+
+    // Ogni apertura di una voce (clic, tastiera, clic con rotella) viene contata
+    function usoFromEvent(e) {
+      if (document.body.classList.contains("editing")) return;
+      if (e.type === "auxclick" && e.button !== 1) return;
+      var a = e.target.closest("#hubGrid > a");
+      if (a) usoAdd(a.getAttribute("data-id"));
+    }
+    grid.addEventListener("click", usoFromEvent);
+    grid.addEventListener("auxclick", usoFromEvent);
 
     // ---------- Avviso nuovi ordini (stesso collegamento configurato nella pagina Ordini Catalogo) ----------
     var ORD_CFG_KEY = "gestione_ordini_cfg_v1";        // URL e codice salvati dalla pagina ordini (stesso sito)
@@ -841,6 +939,7 @@
       });
     }
 
+    freqRender();
     ordUpdateBell();
     ordCheck();
     setInterval(ordCheck, ORD_POLL_SEC * 1000);
