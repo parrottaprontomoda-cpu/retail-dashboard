@@ -2253,6 +2253,25 @@
     if (e.target.id === 'car-senzafoto') CR.senzaFoto = e.target.checked;
   });
 
+  // Salvataggio che riprova da solo se il foglio è occupato (es. sincronizzazione giacenze in corso):
+  // l'errore di "blocco" arriva prima che il server scriva qualcosa, quindi riprovare è sicuro.
+  async function postConRiprova(body, btn) {
+    const TENTATIVI = 8, ATTESA = 15;
+    for (let t = 1; ; t++) {
+      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (j.ok || t >= TENTATIVI || !/blocco|lock/i.test(String(j.error || ''))) {
+        if (!j.ok && /blocco|lock/i.test(String(j.error || ''))) j.error = 'Il foglio è ancora occupato (sincronizzazione in corso). Riprova tra qualche minuto: non è stato salvato nulla.';
+        return j;
+      }
+      for (let s = ATTESA; s > 0; s--) {
+        if (btn) btn.textContent = '⏳ Foglio occupato, riprovo tra ' + s + ' s (' + t + '/' + (TENTATIVI - 1) + ')…';
+        await new Promise(ok => setTimeout(ok, 1000));
+      }
+      if (btn) btn.textContent = 'Salvo…';
+    }
+  }
+
   async function salvaCarico() {
     if (!CR) return;
     const err = t => { $('car-err').textContent = t; };
@@ -2281,8 +2300,7 @@
     }
     const b = $('car-salva'); b.disabled = true; b.textContent = 'Salvo…';
     try {
-      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-      const j = await r.json();
+      const j = await postConRiprova(body, b);
       if (!j.ok) throw new Error(j.error || 'Salvataggio non riuscito');
       const fatto = ['regola prezzo/sconto ' + j.regola];
       if (j.aggiunte) fatto.push(j.aggiunte + (j.aggiunte === 1 ? ' variante aggiunta' : ' varianti aggiunte'));

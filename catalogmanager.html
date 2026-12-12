@@ -1631,6 +1631,25 @@
     window.open('https://wa.me/?text=' + encodeURIComponent(testo), '_blank');
   }
 
+
+  // Salvataggio che riprova da solo se il foglio è occupato (es. sincronizzazione giacenze in corso):
+  // l'errore di "blocco" arriva prima che il server scriva qualcosa, quindi riprovare è sicuro.
+  async function postConRiprova(body, btn) {
+    const TENTATIVI = 8, ATTESA = 15;
+    for (let t = 1; ; t++) {
+      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (j.ok || t >= TENTATIVI || !/blocco|lock/i.test(String(j.error || ''))) {
+        if (!j.ok && /blocco|lock/i.test(String(j.error || ''))) j.error = 'Il foglio è ancora occupato (sincronizzazione in corso). Riprova tra qualche minuto: non è stato salvato nulla.';
+        return j;
+      }
+      for (let s = ATTESA; s > 0; s--) {
+        if (btn) btn.textContent = '⏳ Foglio occupato, riprovo tra ' + s + ' s (' + t + '/' + (TENTATIVI - 1) + ')…';
+        await new Promise(ok => setTimeout(ok, 1000));
+      }
+      if (btn) btn.textContent = 'Salvo…';
+    }
+  }
   async function salvaCarico() {
     const es = crEl('cr-esito');
     const pz = pianoSalvataggio(), c = pz.ora;
@@ -1659,8 +1678,7 @@
     if (pz.avviso && !body.avviso.titolo) { es.textContent = 'Scrivi il titolo dell\'avviso.'; crEl('cr-av-tit').focus(); return; }
     const b = crEl('cr-salva'); b.disabled = true; b.textContent = 'Salvo…'; es.className = 'cr-esito'; es.textContent = '';
     try {
-      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-      const j = await r.json();
+      const j = await postConRiprova(body, b);
       if (!j.ok) throw new Error(j.error || 'Salvataggio non riuscito');
       const fatto = [];
       if (j.aggiunti) fatto.push(j.aggiunti + (j.aggiunti === 1 ? ' variante aggiunta' : ' varianti aggiunte'));
