@@ -357,6 +357,7 @@
 </header>
 <div id="admin-bar">
   <button onclick="apriCarico()">➕ Carica prodotto</button>
+  <button onclick="apriGestioneImmagini()">📷 Carica immagini</button>
   <button onclick="apriElenco()">📋 Offerte nel catalogo</button>
   <button onclick="apriLinkNegozi()">🔗 Link negozi</button>
   <button id="btn-ord" onclick="apriOrdini()">📦 Ordini</button>
@@ -499,6 +500,8 @@
 <script>
   // ===== IMPOSTAZIONI =====
   const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
+  // app per caricare le foto dei prodotti (Gestione immagini / Smart Product Loader)
+  const APP_IMMAGINI = 'https://script.google.com/macros/s/AKfycbyyelDb-Un_zU_SfcNj7HI07L4ekbzYVoWkRXeokx_BfkWx46rjwjyyHAQvEHLaVmmqUg/exec';
   const WHATSAPP = '39096421546';   // numero generale (usato se il negozio non ha un numero suo)
   // Numero WhatsApp a cui va l'ordine: quello del punto di ritiro scelto; per la spedizione, quello del negozio del link (se c'è)
   // Senza negozio nel link (spedizione da Facebook, Instagram…) scrive al negozio dove si trova la merce del carrello,
@@ -2000,7 +2003,8 @@
         <button class="btn" id="car-cerca" style="flex:none;padding:0 20px" onclick="cercaCarico()">Cerca</button></div></div>
       <p class="nota">Il sistema legge BIGDATA (EAN, misure e colori), le foto di Gestione immagini e quello che c'è già nel catalogo.</p>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px"><span class="nota" id="big-stato" style="margin:0;flex:1;min-width:200px"></span>
-        <button type="button" class="btn sec" id="big-agg" style="flex:none;padding:8px 12px;font-size:13px" onclick="aggiornaBigdata()">🔄 Aggiorna BIGDATA</button></div>
+        <button type="button" class="btn sec" id="big-agg" style="flex:none;padding:8px 12px;font-size:13px" onclick="aggiornaBigdata()">🔄 Aggiorna BIGDATA</button>
+        <button type="button" class="btn sec" style="flex:none;padding:8px 12px;font-size:13px" onclick="apriGestioneImmagini()">📷 Carica immagini</button></div>
       <div id="car-ris"></div>`;
     statoBig(); preparaBigdata().catch(() => {});   // la copia locale si prepara mentre scrivi il codice
     if (codice) { $('car-cod').value = codice; cercaCarico(); } else setTimeout(() => $('car-cod').focus(), 50);
@@ -2152,7 +2156,7 @@
       ${CR.fotoTutte.length
         ? `<p class="nota" style="margin:0">Tocca una foto per toglierla o rimetterla; con ★ scegli la copertina.${CR.fotoTutte.some(u => !CR.fotoEsistenti.has(u)) && CR.fotoEsistenti.size ? ' Le nuove arrivano da Gestione immagini.' : ''}</p><div id="car-foto-box">${fotoCarHtml()}</div>`
         : `<p class="errore">⚠️ ${bdFoto.errore ? esc(bdFoto.errore) : bdFoto.configurato === false ? 'Gestione immagini non è collegata.' : 'Per questo prodotto non ci sono foto in Gestione immagini.'}</p>
-           <div class="car-scorciatoie">${CR.bd.appImmagini ? '<button type="button" onclick="apriGestioneImmagini()">📷 Apri Gestione immagini</button>' : ''}<button type="button" onclick="cercaCarico()">🔄 Cerca di nuovo</button></div>
+           <div class="car-scorciatoie"><button type="button" onclick="apriGestioneImmagini()">📷 Carica le immagini</button><button type="button" onclick="cercaCarico()">🔄 Cerca di nuovo</button></div>
            <label class="spunta"><input type="checkbox" id="car-senzafoto" ${CR.senzaFoto ? 'checked' : ''}> Salva comunque senza foto</label>`}
       <div class="car-sez">Video (facoltativo)</div>
       <div class="campo"><label for="car-video">🎬 Link del video YouTube</label><input id="car-video" class="car-video" inputmode="url" value="${esc(CR.video || '')}" placeholder="es. https://youtube.com/shorts/…" oninput="CR.video = this.value.trim()">
@@ -2193,13 +2197,24 @@
     const el = $('car-prev-txt'); if (!el) return;
     el.textContent = p > 0 && s > 0 && s < 100 ? 'Il cliente vedrà ' + eur(p * (1 - s / 100)) + ' (prima ' + eur(p) + ')' : '';
   }
+  let FOTO_IN_ATTESA = false;   // aperto il carico immagini da un prodotto senza foto: al ritorno si cercano di nuovo
   function apriGestioneImmagini() {
-    const u = new URL(CR.bd.appImmagini), v0 = CR.varianti[0] || {};
-    u.searchParams.set('codice', CR.codice);
-    if (CR.ricerca && CR.ricerca !== CR.codice) u.searchParams.set('cerca', CR.ricerca);
-    if (v0.brand) u.searchParams.set('brand', v0.brand);
-    window.open(u.toString(), '_blank');
+    const u = new URL((CR && CR.bd && CR.bd.appImmagini) || APP_IMMAGINI);
+    if (CR && CR.codice) {   // con un prodotto aperto il codice passa già all'app delle immagini
+      const v0 = CR.varianti[0] || {};
+      u.searchParams.set('codice', CR.codice);
+      if (CR.ricerca && CR.ricerca !== CR.codice) u.searchParams.set('cerca', CR.ricerca);
+      if (v0.brand) u.searchParams.set('brand', v0.brand);
+      FOTO_IN_ATTESA = !CR.fotoTutte.length && $('v-car').classList.contains('show');
+    }
+    const w = window.open(u.toString(), '_blank');
+    if (!w) location.href = u.toString();
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !FOTO_IN_ATTESA) return;
+    FOTO_IN_ATTESA = false;
+    if ($('v-car').classList.contains('show') && $('car-cod') && $('car-cod').value.trim()) cercaCarico('📷 Foto ricaricate da Gestione immagini');
+  });
 
   // clic su varianti e foto
   $('car-corpo').addEventListener('click', e => {
