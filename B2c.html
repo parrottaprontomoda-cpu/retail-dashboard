@@ -67,6 +67,10 @@
   .prezzo .vecchio { font-size: 13px; color: #999; text-decoration: line-through; }
   .fino { font-size: 11px; color: var(--accent-d); font-weight: 600; }
   .nel-carrello { margin-top: 5px; align-self: flex-start; background: var(--ok); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+  /* invito ad aprire la scheda prodotto */
+  .scopri { margin-top: auto; padding-top: 8px; font-size: 12px; font-weight: 800; color: var(--accent); display: flex; align-items: center; gap: 4px; }
+  .scopri::after { content: '›'; font-size: 16px; line-height: 1; transition: transform .15s; }
+  .card:hover .scopri::after { transform: translateX(3px); }
   .card.finito { opacity: .55; }
   .card.finito .foto img { filter: grayscale(1); }
   .esaurito { position: absolute; left: 0; right: 0; top: 45%; text-align: center; background: rgba(20,20,20,.8); color: #fff; font-weight: 800; letter-spacing: .1em; padding: 6px; font-size: 12px; }
@@ -1029,7 +1033,7 @@
       const s = scontoAttivo(g);
       return `<div class="card" data-k="${esc(g.key)}"><div class="foto"><img loading="lazy" decoding="async" src="${esc(g.imgs[0] || '')}" alt="${esc(g.nome)}" onerror="this.onerror=null;this.style.visibility='hidden'">
         ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}<span class="badge-nuovo">NUOVO</span></div>
-        <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div></div></div>`;
+        <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div><div class="scopri">Scopri di più</div></div></div>`;
     }).join('') + '</div>';
     box.classList.add('show');
   }
@@ -1045,7 +1049,7 @@
       const s = scontoAttivo(g);
       return `<div class="card" data-k="${esc(g.key)}" data-pt="1"><div class="foto"><img loading="lazy" decoding="async" src="${esc(g.imgs[0] || '')}" alt="${esc(g.nome)}" onerror="this.onerror=null;this.style.visibility='hidden'">
         ${s ? `<span class="badge-sconto">-${Number.isInteger(s) ? s : s.toFixed(1)}%</span>` : ''}</div>
-        <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div>${taglia ? `<div class="taglia-pt">✔ Disponibile in ${esc(taglia)}</div>` : ''}</div></div>`;
+        <div class="corpo"><h3>${esc(g.nome)}</h3><div class="prezzo">${prezzoHtml(g)}</div>${taglia ? `<div class="taglia-pt">✔ Disponibile in ${esc(taglia)}</div>` : ''}<div class="scopri">Scopri di più</div></div></div>`;
     }).join('') + '</div>';
     box.classList.add('show');
   }
@@ -1114,7 +1118,8 @@
           ${g.notaPulita ? `<div class="nota-extra">${esc(g.notaPulita)}</div>` : ''}
           <div class="prezzo">${prezzoHtml(g)}</div>
           ${s && g.fino ? `<div class="fino">Offerta fino al ${dataIt(g.fino)}</div>` : ''}
-          <div class="nel-carrello" ${n ? '' : 'hidden'}>🛒 ${n} nel carrello</div></div></div>`;
+          <div class="nel-carrello" ${n ? '' : 'hidden'}>🛒 ${n} nel carrello</div>
+          <div class="scopri">Scopri di più</div></div></div>`;
     }).join('');
   }
   function aggiornaBadgeCard() {
