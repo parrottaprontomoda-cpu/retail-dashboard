@@ -48,6 +48,9 @@
   .fav-chip:hover { background: #ffecb3; }
   .fav-tag { position: absolute; left: 8px; bottom: 8px; background: #fff8e1; color: #6d4c00; border: 1px solid #f0c36d; font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; pointer-events: none; }
   #cart-limit { font-size: 12px; color: #888; margin: -6px 0 10px; }
+  #cart-sped { font-size: 13px; margin: -4px 0 10px; padding: 8px 10px; border-radius: 8px; background: #fff7e6; border: 1px solid #f3d19e; color: #6b4a00; }
+  #cart-sped.free { background: #e9f7ef; border-color: #b7e1c6; color: #137a39; }
+  #cart-sped:empty { display: none; }
 
   /* ===== Popup avvisi / promozioni ===== */
   #promo-pop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; padding: 18px; }
@@ -770,6 +773,7 @@
   <div id="cart-items"></div>
   <div id="cart-footer">
     <div id="cart-summary"></div>
+    <div id="cart-sped"></div>
     <div id="cart-total">Totale: € 0.00 <span class="iva-label">+ IVA</span></div>
     <div id="cart-limit"></div>
     <button id="whatsapp-btn" onclick="azioneOrdine()">Rivedi e invia l'ordine</button>
@@ -838,6 +842,12 @@
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
   const WHATSAPP_NUMBER = '39096421546';
+  // Contributo spedizione per gli ordini piccoli (importi netti IVA, merce del carrello).
+  // Fasce in ordine crescente: sotto "sotto" € si paga "importo" €; oltre l'ultima fascia la consegna è gratuita.
+  const CONTRIBUTO_SPEDIZIONE = [
+    { sotto: 100, importo: 10 },
+    { sotto: 200, importo: 5 }
+  ];
   // Pagina dell'informativa privacy: quando è pronta incolla qui il link (es. 'https://…/privacy.html')
   const PRIVACY_URL = '';
   const DIVISORE_IVA = 1.22;
@@ -2985,7 +2995,28 @@
       pieno += pz * i.product.prezzo / DIVISORE_IVA;
     });
     const articoli = new Set(items.map(i => String(i.product.codiceProdotto || i.product.id))).size;
-    return { items: items, colli: colli, pezzi: pezzi, totale: totale, risparmio: Math.max(0, pieno - totale), articoli: articoli };
+    const sp = contributoSpedizione(totale, items.length);
+    return { items: items, colli: colli, pezzi: pezzi, totale: totale, risparmio: Math.max(0, pieno - totale), articoli: articoli,
+      spedizione: sp.importo, spedProssima: sp.prossima, totaleOrdine: totale + sp.importo };
+  }
+
+  // Contributo spedizione per l'importo merce; "prossima" = fascia successiva più conveniente
+  function contributoSpedizione(merce, nRighe) {
+    if (!PREZZI || !nRighe) return { importo: 0, prossima: null };
+    for (let i = 0; i < CONTRIBUTO_SPEDIZIONE.length; i++) {
+      const f = CONTRIBUTO_SPEDIZIONE[i];
+      if (merce < f.sotto) {
+        const nx = CONTRIBUTO_SPEDIZIONE[i + 1];
+        return { importo: f.importo, prossima: { manca: f.sotto - merce, importo: nx ? nx.importo : 0 } };
+      }
+    }
+    return { importo: 0, prossima: null };
+  }
+  function testoSpedizione(T) {
+    if (!T.items.length || !PREZZI) return '';
+    if (!T.spedizione) return '🚚 Consegna gratuita';
+    return '🚚 Contributo spedizione: € ' + T.spedizione.toFixed(2) + ' + IVA' +
+      (T.spedProssima ? ' — aggiungi € ' + T.spedProssima.manca.toFixed(2) + (T.spedProssima.importo ? ' e paghi solo € ' + T.spedProssima.importo.toFixed(2) : ' e la consegna è gratuita') : '');
   }
 
   function renderCart() {
@@ -3029,7 +3060,11 @@
       ? `<b>${T.articoli}</b> ${T.articoli === 1 ? 'articolo' : 'articoli'} · <b>${T.colli}</b> ${T.colli === 1 ? 'collo' : 'colli'} · <b>${T.pezzi}</b> pezzi` +
         (T.risparmio >= 0.01 ? ` · <span class="cart-saving">risparmi € ${T.risparmio.toFixed(2)}</span>` : '')
       : '';
-    document.getElementById('cart-total').innerHTML = 'Totale: € ' + T.totale.toFixed(2) + ' <span class="iva-label">+ IVA</span>';
+    const spEl = document.getElementById('cart-sped');
+    spEl.textContent = testoSpedizione(T);
+    spEl.className = T.items.length && !T.spedizione ? 'free' : '';
+    document.getElementById('cart-total').innerHTML = 'Totale: € ' + T.totaleOrdine.toFixed(2) + ' <span class="iva-label">+ IVA</span>' +
+      (T.spedizione ? '<div style="font-size:12px;font-weight:normal;color:#888">merce € ' + T.totale.toFixed(2) + ' + spedizione € ' + T.spedizione.toFixed(2) + '</div>' : '');
     const max = limiteOrdine();
     document.getElementById('cart-limit').textContent = max
       ? (T.totale > max ? '⚠️ ' : '') + 'Importo massimo per ordine: € ' + max.toFixed(2) + ' + IVA' + (T.totale > max ? ' — oltre, l\'ordine sarà una richiesta da confermare' : '')
@@ -3106,13 +3141,13 @@
 
   // Salva l'ordine nel foglio ORDINI_CATALOGO mentre si apre WhatsApp.
   // Se il salvataggio non riesce, l'ordine si recupera incollando il messaggio nella pagina di import.
-  function salvaOrdine(ordine, righe) {
+  function salvaOrdine(ordine, righe, spedizione) {
     if (!CLIENT_CODE) return;
     try {
       fetch(API_URL, {
         method: 'POST', mode: 'no-cors', keepalive: true,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'order', cli: CLIENT_CODE, ordine, righe })
+        body: JSON.stringify({ action: 'order', cli: CLIENT_CODE, ordine, righe, spedizione: spedizione || 0 })
       }).catch(() => {});
     } catch (e) {}
   }
@@ -3156,9 +3191,13 @@
     msg += `\n📦 ${T.colli} ${T.colli === 1 ? 'collo' : 'colli'} · ${T.pezzi} pezzi`;
     if (CART_EXTRA.consegna) msg += `\n🚚 Consegna preferita: ${CART_EXTRA.consegna}`;
     if (CART_EXTRA.note.trim()) msg += `\n📝 Note: ${CART_EXTRA.note.trim().replace(/\s*\n+\s*/g, ' / ')}`;
-    msg += `\n*Totale: € ${total.toFixed(2)} + IVA*`;
+    if (T.spedizione) {
+      msg += `\nMerce: € ${total.toFixed(2)} + IVA`;
+      msg += `\n🚚 Contributo spedizione: € ${T.spedizione.toFixed(2)} + IVA`;
+    }
+    msg += `\n*Totale: € ${(total + T.spedizione).toFixed(2)} + IVA*`;
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
-    salvaOrdine(ordine, righe);
+    salvaOrdine(ordine, righe, T.spedizione);
     salvaOrdineLocale(ordine, righe);
 
     CART = {};
