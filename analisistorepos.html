@@ -4395,17 +4395,25 @@ ${userPrompt}`;
             if (!force && !D.csv) {
                 try { const c = await localforage.getItem(CACHE_KEY); if (c && c.csv && c.url === url) { D.csv = c.csv; D.ts = c.ts; } } catch (e) {}
             }
-            if (force || !D.csv) {
-                status('<i class="fas fa-spinner fa-spin me-1"></i>Scarico le giacenze (foglio NOTE)...');
+            // Dalla cache si parte subito, ma alla prima ricerca di ogni apertura della pagina
+            // (o se la copia ha più di 15 minuti) il foglio NOTE viene sempre riscaricato.
+            if (!force && D.csv && !D.notes) {
+                const p0 = window.PC_TEST.parseNoteCsv(D.csv);
+                D.notes = p0.rows; D.minDate = p0.minDate; D.data = null;
+                refresh();   // mostra subito i dati in cache, poi si aggiornano
+            }
+            if (force || !D.csv || !D.fresh || (Date.now() - (D.ts || 0)) > 15 * 60 * 1000) {
+                status('<i class="fas fa-spinner fa-spin me-1"></i>Scarico le giacenze aggiornate (foglio NOTE)...');
                 const r = await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now());
                 if (!r.ok) throw new Error('download non riuscito (' + r.status + ')');
-                D.csv = await r.text(); D.ts = Date.now();
+                D.csv = await r.text(); D.ts = Date.now(); D.fresh = true;
                 try { await localforage.setItem(CACHE_KEY, { csv: D.csv, ts: D.ts, url }); } catch (e) {}
             }
             const parsed = window.PC_TEST.parseNoteCsv(D.csv);
             D.notes = parsed.rows; D.minDate = parsed.minDate; D.data = null;
+            D.err = '';
         } catch (err) {
-            status(`<span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Giacenze non caricate: ${esc(err.message)}</span>`);
+            D.err = err.message;
         } finally {
             D.busy = false;
         }
@@ -4467,7 +4475,10 @@ ${userPrompt}`;
         const storeFilter = selStoreRaw !== 'ALL' ? (data.stores.find(s => s === up(selStoreRaw)) || up(selStoreRaw)) : null;
         const cols = storeFilter ? [storeFilter] : data.stores;
         $('dispScope').textContent = storeFilter ? storeFilter : 'Tutti i punti vendita';
-        status(D.ts ? `NOTE del ${moment(D.ts).format('DD/MM/YYYY HH:mm')}` : '');
+        const old = D.ts && (Date.now() - D.ts) > 24 * 3600 * 1000;
+        status((D.busy ? '<i class="fas fa-spinner fa-spin me-1"></i>Aggiorno le giacenze... ' : '') +
+            (D.err ? `<span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Aggiornamento NOTE non riuscito (${esc(D.err)}). </span>` : '') +
+            (D.ts ? `<span class="${old ? 'text-danger fw-bold' : ''}">NOTE del ${moment(D.ts).format('DD/MM/YYYY HH:mm')}</span>` : ''));
 
         let list = matchCodes(data, terms);
         const qtyIn = (c, s) => (c.stock && c.stock[s]) || 0;
@@ -4477,7 +4488,26 @@ ${userPrompt}`;
         if (total > MAX_CODES) list = list.slice(0, MAX_CODES);
 
         if (!total) {
-            $('dispTable').innerHTML = '<tbody><tr><td class="text-muted py-3">Nessun articolo del foglio NOTE corrisponde alla ricerca.</td></tr></tbody>';
+            // Articolo venduto in cassa ma assente dal foglio NOTE: mostro almeno cosa risulta dalle vendite
+            const sold = {};
+            if (typeof rawData !== 'undefined') rawData.forEach(row => {
+                const d = String(row[COL_DESC] || ''), ci = String(row[COL_COD_INT] || '').trim(), ea = String(row[COL_EAN] || '').trim();
+                if (!terms.every(t => d.toLowerCase().includes(t) || ci.toLowerCase().includes(t) || ea.toLowerCase().includes(t))) return;
+                const st0 = up(row[COL_STORE]); if (storeFilter && st0 !== storeFilter) return;
+                const k = ci || ea || d;
+                const o = sold[k] || (sold[k] = { cod: ci, ean: ea, desc: d, q: {} });
+                let q = parseFloat(String(row[COL_QTA] || '').replace(',', '.')) || 1;
+                o.q[st0] = (o.q[st0] || 0) + q;
+            });
+            const sl = Object.values(sold);
+            let msg = '<tbody><tr><td class="text-muted py-3">' + (D.busy ? '<i class="fas fa-spinner fa-spin me-1"></i>Aggiorno il foglio NOTE e riprovo...' :
+                'Nessun articolo del foglio NOTE corrisponde alla ricerca: la giacenza non si può calcolare.') + '</td></tr>';
+            if (sl.length && !D.busy) {
+                msg += '<tr><td class="text-start small"><strong>Risulta però venduto in cassa</strong> (codice non presente nel foglio NOTE: controlla che il codice/EAN dell\'invio al negozio sia lo stesso battuto in cassa):<ul class="mb-0">' +
+                    sl.slice(0, 20).map(o => `<li>${esc(o.cod)} ${o.ean ? '· EAN ' + esc(o.ean) : ''} — ${esc(o.desc)}: ` +
+                        Object.entries(o.q).map(([k, v]) => `${esc(k)} ${fmtQ(v)} pz venduti`).join(', ') + '</li>').join('') + '</ul></td></tr>';
+            }
+            $('dispTable').innerHTML = msg + '</tbody>';
             $('dispHint').textContent = '';
             $('dispDetail').classList.add('d-none');
             return;
