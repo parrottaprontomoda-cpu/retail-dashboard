@@ -3219,7 +3219,7 @@ ${userPrompt}`;
         const unknownTop = Object.values(unknown).sort((a, b) => b.n - a.n).slice(0, 20);
         return { codes, stores, eanToCod, codNorm, cliMap, salesUsed, salesUnknown, how, unknownTop };
     }
-    window.PC_TEST = { parseNoteCsv, pcBuild, pickEan, makeResolver, getSalesRows };
+    window.PC_TEST = { parseNoteCsv, pcBuild, pickEan, makeResolver, getSalesRows, gridHtml };
 
     // ---------------- caricamento ----------------
     function setStatus(html) { document.getElementById('pcStatus').innerHTML = html; }
@@ -4291,6 +4291,272 @@ ${userPrompt}`;
 })();
 </script>
 <!-- ===================== FINE MODULO ROTAZIONE MAGAZZINO ===================== -->
+
+<!-- =====================================================================
+     MODULO "DISPONIBILITÀ ARTICOLO FILTRATO"
+     Quando nel filtro "Cerca Articolo" c'è un testo, mostra in dashboard la griglia
+     delle disponibilità (taglie × colori) degli articoli trovati:
+     - filtro negozio = Tutti  -> tutti i punti vendita (+ magazzino centrale)
+     - filtro negozio attivo   -> solo quel punto vendita (+ magazzino centrale)
+     Usa i calcoli del modulo "Posizione Codici" (NOTE + VENDITE). Va DOPO quel modulo.
+     ===================================================================== -->
+<style>
+    #dispCard .pc-neg  { color:#dc3545; font-weight:700; }
+    #dispCard .pc-zero { color:#adb5bd; }
+    #dispCard .pc-pos  { color:#198754; font-weight:600; }
+    #dispCard .pc-tot  { background:#eef4ff; }
+    #dispCard .pc-grid td, #dispCard .pc-grid th { min-width:54px; }
+    #dispCard .pc-grid tfoot td, #dispCard .pc-grid tfoot th { border-top:2px solid #6f42c1; }
+    #dispCard th, #dispCard td { white-space:nowrap; }
+    #dispCard .disp-desc { white-space:normal; min-width:200px; text-align:left; }
+    #dispCard .disp-row { cursor:pointer; }
+    #dispCard .disp-row:hover td { background:#f1f5ff; }
+    #dispCard .disp-row.table-active td { background:#e7e1f7; }
+    #dispCard .disp-mag { background:#f8f9fa; color:#6c757d; }
+</style>
+<script>
+(function () {
+    'use strict';
+    const PC_DEFAULT_NOTE_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQTqBOs64MuHXcttnnLWFWs9QMCoIczq7IvOd0LrgUq3Lj9LRCy9PYamHUAoIiU-ehq42zylJD_13_0/pub?gid=863826375&single=true&output=csv';
+    const CACHE_KEY = 'note_cache_v1';      // stessa cache di Posizione Codici e Rotazione
+    const MAX_CODES = 150;
+
+    const D = { csv: null, ts: null, notes: null, minDate: '', busy: false, data: null, dataKey: '', sel: null, loc: null, lastTerms: '' };
+    const $ = id => document.getElementById(id);
+    const up = v => String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ' ');
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtQ = v => { const r = Math.round(v * 10) / 10; return (Number.isInteger(r) ? r : r.toFixed(1)).toLocaleString('it-IT'); };
+    function qCell(v, cls) {
+        const r = Math.round((v || 0) * 10) / 10;
+        const c = r < 0 ? 'pc-neg' : (r === 0 ? 'pc-zero' : 'pc-pos');
+        const w = r < 0 ? '<i class="fas fa-exclamation-triangle me-1 small" title="Giacenza teorica negativa: da verificare"></i>' : '';
+        return `<td class="${c} ${cls || ''}">${w}${fmtQ(r)}</td>`;
+    }
+    function normCode(v) {
+        let s = up(v).replace(/^'+/, '').replace(/\s+/g, '');
+        if (/^\d+[.,]0+$/.test(s)) s = s.replace(/[.,]0+$/, '');
+        if (/^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
+        return s;
+    }
+    const noteUrl = () => (localStorage.getItem('pcNoteUrl') || PC_DEFAULT_NOTE_URL).trim();
+    function aliases() {
+        const map = {};
+        (localStorage.getItem('pcAliases') || '').split(/\r?\n/).forEach(l => {
+            const i = l.indexOf('=');
+            if (i > 0) { const a = up(l.slice(0, i)), b = up(l.slice(i + 1)); if (a && b) map[a] = b; }
+        });
+        return map;
+    }
+
+    // ---------------- contenitore in dashboard ----------------
+    function ensureCard() {
+        if ($('dispCard')) return;
+        const html = `
+        <div id="dispCard" class="card border-0 shadow-sm mb-4 d-none" style="border-left:5px solid #6f42c1 !important;">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-bold fs-5" style="color:#6f42c1;"><i class="fas fa-boxes me-2"></i>Disponibilità articolo filtrato <span class="badge bg-light text-dark border fs-6 ms-1" id="dispScope"></span></span>
+                <div class="d-flex gap-2 align-items-center">
+                    <small class="text-muted" id="dispStatus"></small>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" id="dispReload" title="Scarica di nuovo il foglio NOTE"><i class="fas fa-sync-alt"></i></button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive mb-2" style="max-height:40vh;">
+                    <table class="table table-sm table-hover align-middle text-center mb-0" id="dispTable"></table>
+                </div>
+                <small class="text-muted d-block mb-3" id="dispHint"></small>
+                <div id="dispDetail" class="d-none">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h6 class="fw-bold mb-0" id="dispDetTitle"></h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            <div class="btn-group btn-group-sm flex-wrap" role="group" id="dispLoc"></div>
+                            <button class="btn btn-sm text-white" style="background:#d63384;" type="button" id="dispToPc"><i class="fas fa-map-marker-alt me-1"></i>Movimenti</button>
+                        </div>
+                    </div>
+                    <div id="dispGrid"></div>
+                </div>
+                <div class="small text-muted mt-2">Giacenze attuali calcolate come in "Posizione Codici" (invii dal magazzino − resi − vendite in cassa). I filtri di mese, data e card non cambiano le giacenze. <span class="pc-neg">In rosso</span> = giacenza teorica negativa, da verificare.</div>
+            </div>
+        </div>`;
+        const anchor = $('clientProfileBox');
+        if (anchor) anchor.insertAdjacentHTML('afterend', html);
+        else $('dashboardSection').insertAdjacentHTML('afterbegin', html);
+        $('dispReload').addEventListener('click', () => loadNotes(true));
+        $('dispToPc').addEventListener('click', () => { if (D.sel && window.openPosizioneCodici) window.openPosizioneCodici(D.sel); });
+    }
+    const status = h => { if ($('dispStatus')) $('dispStatus').innerHTML = h; };
+
+    // ---------------- dati NOTE ----------------
+    async function loadNotes(force) {
+        if (D.busy || !window.PC_TEST) return;
+        D.busy = true;
+        try {
+            const url = noteUrl();
+            if (!force && !D.csv) {
+                try { const c = await localforage.getItem(CACHE_KEY); if (c && c.csv && c.url === url) { D.csv = c.csv; D.ts = c.ts; } } catch (e) {}
+            }
+            if (force || !D.csv) {
+                status('<i class="fas fa-spinner fa-spin me-1"></i>Scarico le giacenze (foglio NOTE)...');
+                const r = await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now());
+                if (!r.ok) throw new Error('download non riuscito (' + r.status + ')');
+                D.csv = await r.text(); D.ts = Date.now();
+                try { await localforage.setItem(CACHE_KEY, { csv: D.csv, ts: D.ts, url }); } catch (e) {}
+            }
+            const parsed = window.PC_TEST.parseNoteCsv(D.csv);
+            D.notes = parsed.rows; D.minDate = parsed.minDate; D.data = null;
+        } catch (err) {
+            status(`<span class="text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Giacenze non caricate: ${esc(err.message)}</span>`);
+        } finally {
+            D.busy = false;
+        }
+        refresh();
+    }
+
+    function getData() {
+        if (!D.notes) return null;
+        const from = localStorage.getItem('pcFrom') || D.minDate || '';
+        const n = (typeof rawData !== 'undefined' && rawData) ? rawData.length : 0;
+        const key = n + '|' + from + '|' + (localStorage.getItem('pcAliases') || '') + '|' + (localStorage.getItem('pcColCod') || '') + '|' + (localStorage.getItem('pcColEan') || '') + '|' + D.ts;
+        if (!D.data || D.dataKey !== key || D.rawRef !== rawData) {
+            D.data = window.PC_TEST.pcBuild(D.notes, window.PC_TEST.getSalesRows(), { aliases: aliases(), fromDate: from });
+            D.dataKey = key; D.rawRef = rawData;
+        }
+        return D.data;
+    }
+
+    // ---------------- articoli che rispondono al filtro ----------------
+    function matchCodes(data, terms) {
+        const found = new Set();
+        Object.values(data.codes).forEach(c => {
+            const hay = (c.cod + ' ' + (c.desc || '') + ' ' + Array.from(c.eans).join(' ')).toLowerCase();
+            if (terms.every(t => hay.includes(t))) found.add(c.cod);
+        });
+        // anche i codici venduti in cassa con descrizione che risponde alla ricerca
+        if (typeof rawData !== 'undefined' && rawData.length) {
+            rawData.forEach(row => {
+                const d = String(row[COL_DESC] || '').toLowerCase(), ci = String(row[COL_COD_INT] || '').trim(), ea = String(row[COL_EAN] || '').trim();
+                if (!terms.every(t => d.includes(t) || ci.toLowerCase().includes(t) || ea.toLowerCase().includes(t))) return;
+                const nc = normCode(ci), ne = normCode(ea);
+                const cod = data.codNorm[nc] || data.eanToCod[ne] || data.eanToCod[nc];
+                if (cod) found.add(cod);
+            });
+        }
+        return Array.from(found).map(k => data.codes[k]);
+    }
+
+    // ---------------- rendering ----------------
+    function refresh() {
+        if (!window.PC_TEST || !$('dashboardSection')) return;
+        ensureCard();
+        const card = $('dispCard');
+        const termsRaw = ($('filterDesc').value || '').toLowerCase().trim();
+        const terms = termsRaw.split(/\s+/).filter(t => t.length > 0);
+        if (!terms.length) { card.classList.add('d-none'); D.sel = null; D.lastTerms = ''; return; }
+        card.classList.remove('d-none');
+        if (termsRaw !== D.lastTerms) { D.sel = null; D.lastTerms = termsRaw; }
+
+        if (!D.notes) {
+            $('dispTable').innerHTML = '';
+            $('dispDetail').classList.add('d-none');
+            $('dispHint').textContent = '';
+            if (!D.busy) loadNotes(false); else status('<i class="fas fa-spinner fa-spin me-1"></i>Carico le giacenze...');
+            return;
+        }
+        const data = getData();
+        const selStoreRaw = $('filterStore').value;
+        const storeFilter = selStoreRaw !== 'ALL' ? (data.stores.find(s => s === up(selStoreRaw)) || up(selStoreRaw)) : null;
+        const cols = storeFilter ? [storeFilter] : data.stores;
+        $('dispScope').textContent = storeFilter ? storeFilter : 'Tutti i punti vendita';
+        status(D.ts ? `NOTE del ${moment(D.ts).format('DD/MM/YYYY HH:mm')}` : '');
+
+        let list = matchCodes(data, terms);
+        const qtyIn = (c, s) => (c.stock && c.stock[s]) || 0;
+        const scope = c => storeFilter ? qtyIn(c, storeFilter) : c.storesTot;
+        list.sort((a, b) => scope(b) - scope(a) || a.cod.localeCompare(b.cod));
+        const total = list.length;
+        if (total > MAX_CODES) list = list.slice(0, MAX_CODES);
+
+        if (!total) {
+            $('dispTable').innerHTML = '<tbody><tr><td class="text-muted py-3">Nessun articolo del foglio NOTE corrisponde alla ricerca.</td></tr></tbody>';
+            $('dispHint').textContent = '';
+            $('dispDetail').classList.add('d-none');
+            return;
+        }
+
+        let h = '<thead class="table-light" style="position:sticky;top:0;z-index:1;"><tr><th class="text-start">Codice</th><th class="text-start">Descrizione</th>' +
+            cols.map(s => `<th>${esc(s)}</th>`).join('') +
+            (storeFilter ? '' : '<th class="pc-tot">Tot. negozi</th>') +
+            '<th class="disp-mag">Mag. centrale</th></tr></thead><tbody>';
+        const tot = {}; let totNeg = 0, totMag = 0;
+        list.forEach(c => {
+            h += `<tr class="disp-row ${c.cod === D.sel ? 'table-active' : ''}" data-cod="${esc(c.cod)}"><td class="text-start fw-bold">${esc(c.cod)}</td><td class="disp-desc small">${esc(c.desc)}</td>`;
+            cols.forEach(s => { const q = qtyIn(c, s); tot[s] = (tot[s] || 0) + q; h += qCell(q); });
+            if (!storeFilter) { totNeg += c.storesTot; h += qCell(c.storesTot, 'pc-tot'); }
+            totMag += c.central;
+            h += qCell(c.central, 'disp-mag') + '</tr>';
+        });
+        h += '</tbody>';
+        if (list.length > 1) {
+            h += '<tfoot><tr class="fw-bold"><th colspan="2" class="text-start">Totale</th>' + cols.map(s => qCell(tot[s] || 0)).join('') +
+                (storeFilter ? '' : qCell(totNeg, 'pc-tot')) + qCell(totMag, 'disp-mag') + '</tr></tfoot>';
+        }
+        $('dispTable').innerHTML = h;
+        $('dispHint').textContent = (total > MAX_CODES ? `Mostrati ${MAX_CODES} articoli su ${total}: affina la ricerca. ` : `${total} articol${total === 1 ? 'o' : 'i'}. `) +
+            'Clicca su un articolo per la griglia taglie × colori.';
+        document.querySelectorAll('#dispTable .disp-row').forEach(tr => tr.addEventListener('click', () => {
+            D.sel = tr.getAttribute('data-cod');
+            refresh();
+            $('dispDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }));
+
+        if (!D.sel && list.length === 1) D.sel = list[0].cod;
+        if (D.sel && data.codes[D.sel]) renderGrid(data, data.codes[D.sel], storeFilter);
+        else $('dispDetail').classList.add('d-none');
+    }
+
+    function renderGrid(data, c, storeFilter) {
+        const stores = data.stores;
+        const name = l => ({ NEG: 'Tutti i negozi', MAG: 'Magazzino centrale', SIDE: 'Negozi affiancati' }[l] || l);
+        const locs = storeFilter ? [storeFilter, 'MAG'] : ['NEG'].concat(stores).concat(['SIDE', 'MAG']);
+        let loc = D.loc;
+        if (!locs.includes(loc)) loc = storeFilter || 'NEG';
+        if (storeFilter && loc !== 'MAG') loc = storeFilter;
+        D.loc = loc;
+
+        $('dispDetail').classList.remove('d-none');
+        $('dispDetTitle').innerHTML = `<i class="fas fa-th me-2 text-secondary"></i>${esc(c.cod)} <span class="fw-normal text-muted">— ${esc(c.desc)}</span>`;
+        $('dispLoc').innerHTML = locs.map(l => `<button type="button" class="btn ${l === loc ? 'btn-primary' : 'btn-outline-primary'}" data-loc="${esc(l)}">${esc(name(l))}</button>`).join('');
+        document.querySelectorAll('#dispLoc button').forEach(b => b.addEventListener('click', () => { D.loc = b.getAttribute('data-loc'); refresh(); }));
+
+        const box = (l, g) => `<div class="card mb-3"><div class="card-header py-1 d-flex justify-content-between align-items-center">
+            <span class="fw-bold">${esc(name(l))}</span>
+            <span class="badge ${g.total < 0 ? 'bg-danger' : (g.total === 0 ? 'bg-secondary' : 'bg-success')} fs-6">${fmtQ(g.total)} capi</span></div>
+            <div class="card-body p-0"><div class="table-responsive">${g.html}</div></div></div>`;
+        const grid = l => window.PC_TEST.gridHtml(c, l, stores);
+        if (loc === 'SIDE') {
+            $('dispGrid').innerHTML = '<div class="row g-2">' + stores.map(s => `<div class="col-xl-6">${box(s, grid(s))}</div>`).join('') + '</div>';
+        } else {
+            $('dispGrid').innerHTML = box(loc, grid(loc));
+        }
+    }
+
+    // ---------------- aggancio ai filtri della dashboard ----------------
+    function hook() {
+        if (typeof window.updateDashboard !== 'function' || window.updateDashboard._disp) return;
+        const orig = window.updateDashboard;
+        const wrapped = function () {
+            const r = orig.apply(this, arguments);
+            try { refresh(); } catch (e) { console.error('Disponibilità:', e); }
+            return r;
+        };
+        wrapped._disp = true;
+        window.updateDashboard = wrapped;
+    }
+    hook();
+    document.addEventListener('DOMContentLoaded', () => { hook(); ensureCard(); });
+})();
+</script>
+<!-- ===================== FINE MODULO DISPONIBILITÀ ARTICOLO FILTRATO ===================== -->
 
 
 </body>
