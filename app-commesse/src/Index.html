@@ -39,6 +39,12 @@ button:disabled{opacity:.45;cursor:default}
 .ph .tag{position:absolute;right:6px;bottom:6px;background:rgba(19,35,63,.85);color:#fff;font-size:12px;padding:3px 8px;border-radius:10px}
 #scan{display:none;margin-top:10px;border-radius:10px;overflow:hidden}
 .hid{display:none!important}
+#guida{position:fixed;inset:0;background:rgba(19,35,63,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#guida .box{background:#fff;max-width:640px;width:100%;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 18px 22px}
+#guida h3{margin:0 0 4px;color:var(--navy);font-size:19px}
+#guida ol{padding-left:20px;margin:10px 0}#guida li{margin-bottom:10px}
+#guida .tip{background:#FFF4EC;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
+#guida .tip b{color:var(--acc)}
 .list{display:grid;gap:8px}.it{font-size:14px;border-bottom:1px solid var(--line);padding:8px 0}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-3px;margin-right:6px}
 @keyframes g{to{transform:rotate(360deg)}}
@@ -46,7 +52,7 @@ button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
-<header><div><b>Schede prodotto</b><small id="chi">Accesso commesse</small></div><button id="bEsci" class="hid" style="min-height:38px;background:transparent;color:#fff;border-color:#fff">Esci</button></header>
+<header><div><b>Schede prodotto</b><small id="chi">Accesso commesse</small></div><div style="display:flex;gap:6px"><button id="bGuida" style="min-height:38px;background:transparent;color:#fff;border-color:#fff">Come si usa</button><button id="bEsci" class="hid" style="min-height:38px;background:transparent;color:#fff;border-color:#fff">Esci</button></div></header>
 <main>
 
 <section id="vLogin" class="card">
@@ -114,6 +120,25 @@ button:disabled{opacity:.45;cursor:default}
 </section>
 </div>
 </main>
+<div id="guida" class="hid" role="dialog" aria-modal="true" aria-labelledby="gTit">
+ <div class="box">
+  <h3 id="gTit">Come si usa</h3>
+  <p class="mut" style="margin:0">Con questa app prepari la scheda di un prodotto per il catalogo. Il titolare la controlla e la pubblica.</p>
+  <ol>
+   <li><b>Entra con il tuo PIN.</b> È personale: non darlo a nessuno. Tutto quello che fai porta il tuo nome.</li>
+   <li><b>Prodotto.</b> Tocca <i>Scansiona codice a barre</i> e inquadra l'etichetta, oppure scrivi l'EAN, il codice interno o quello del fornitore e tocca <i>Cerca</i>. Compaiono marchio, descrizione, taglie e prezzo. Se il prodotto ha più colori, tocca quello che stai fotografando.</li>
+   <li><b>Foto.</b> Tocca <i>Scatta foto</i>. Se il codice non si trova, puoi andare avanti lo stesso compilando il marchio a mano.</li>
+   <li><b>Versione per il catalogo.</b> Tocca <i>Sfondo bianco</i>, <i>Indossato</i> o <i>Ambientato</i> e aspetta 30-60 secondi. Puoi provarne più di una.</li>
+   <li><b>Scegli le foto.</b> Tocca <i>Usa</i> sulle foto da mettere nel catalogo. La prima che scegli (★) è la copertina. Controlla sempre che colori, ricami e scritte siano uguali al capo vero: se l'IA ha cambiato qualcosa, non usarla.</li>
+   <li><b>Testi.</b> Tocca <i>Scrivi i testi con l'IA</i>, poi rileggi e correggi: prodotto, per chi, materiale e descrizione. Non lasciare informazioni che non sono vere.</li>
+   <li><b>Invia per approvazione.</b> La scheda arriva al titolare. Per un nuovo prodotto tocca <i>Nuova scheda</i>.</li>
+  </ol>
+  <div class="tip"><b>Per una bella foto:</b> capo stirato, steso su un piano chiaro o appeso, tutto dentro l'inquadratura, luce di giorno senza ombre forti, niente cartellini o mani davanti.</div>
+  <div class="tip"><b>Limite giornaliero:</b> ogni persona ha un numero massimo di immagini IA al giorno. Usale per i prodotti da mettere davvero nel catalogo.</div>
+  <div class="tip"><b>Se qualcosa non va:</b> «Sessione scaduta» → rientra con il PIN. «Codice non trovato» → controlla il numero o compila a mano. Se l'IA non risponde, riprova tra un minuto o con un'altra foto.</div>
+  <div class="btns"><button class="pri" id="gChiudi">Ho capito</button></div>
+ </div>
+</div>
 
 <script>
 (function(){
@@ -150,6 +175,7 @@ function avvia(r){
   const fill=(id,arr)=>{$(id).innerHTML=(arr||[]).map(x=>'<option value="'+esc(x)+'">').join('')};
   fill('lStag',S.elenchi.stagioni);fill('lProd',S.elenchi.prodotti);fill('lSott',S.elenchi.sottocategorie);fill('lTipi',S.elenchi.tipi);fill('lMat',S.elenchi.materiali);
   caricaLista();
+  if(!LSg.get('ac_guida_vista'))guida(true);
 }
 function esci(msg){
   S.token=null; SS.set('ac_sess',null);
@@ -159,6 +185,11 @@ function esci(msg){
 }
 $('bLogin').onclick=entra; $('pin').onkeydown=e=>{if(e.key==='Enter')entra()};
 $('bEsci').onclick=()=>esci();
+const LSg={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function guida(on){$('guida').classList.toggle('hid',!on);if(on){$('gChiudi').focus({preventScroll:true});document.querySelector('#guida .box').scrollTop=0;}else LSg.set('ac_guida_vista','1');}
+$('bGuida').onclick=()=>guida(true); $('gChiudi').onclick=()=>guida(false);
+$('guida').onclick=e=>{if(e.target.id==='guida')guida(false)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('guida').classList.contains('hid'))guida(false)});
 try{const s=JSON.parse(SS.get('ac_sess')||'null'); if(s&&s.token)avvia(s);}catch(e){}
 
 /* ---------- 1. prodotto ---------- */
