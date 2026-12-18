@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="it">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Schede prodotto</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{--ink:#1B1F27;--navy:#13233F;--acc:#C2410C;--acc2:#F08C5A;--bg:#F5F3EE;--card:#fff;--line:#E2DACB;--mut:#5A606B;--ok:#166534;--err:#B91C1C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header small{display:block;color:#C9D0DD;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:14px 14px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--navy);display:flex;gap:8px;align-items:center}
+.n{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;align-items:center;justify-content:center}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+input,textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{font:inherit;font-weight:600;min-height:46px;padding:10px 14px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.dark{background:var(--navy);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.btns>button{flex:1 1 140px}
+.msg{display:none;margin-top:10px;padding:10px 12px;border-radius:8px;font-size:14px}
+.msg.on{display:block;background:#F1EEE6}.msg.ok{background:#DCFCE7;color:var(--ok)}.msg.err{background:#FEE2E2;color:var(--err)}
+.prod{display:grid;gap:4px;font-size:15px}.prod b{color:var(--navy)}.mut{color:var(--mut);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{min-height:38px;padding:6px 12px;border-radius:20px;border:1px solid #CFC7B8;background:#fff;font-weight:500;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.ph{position:relative;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:#EEE9DF}
+.ph img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.ph.sel{border-color:var(--acc)}
+.ph button{position:absolute;left:6px;top:6px;min-height:34px;padding:4px 10px;font-size:13px;border-radius:16px}
+.ph .tag{position:absolute;right:6px;bottom:6px;background:rgba(19,35,63,.85);color:#fff;font-size:12px;padding:3px 8px;border-radius:10px}
+#scan{display:none;margin-top:10px;border-radius:10px;overflow:hidden}
+.hid{display:none!important}
+.list{display:grid;gap:8px}.it{font-size:14px;border-bottom:1px solid var(--line);padding:8px 0}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes g{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><div><b>Schede prodotto</b><small id="chi">Accesso commesse</small></div><button id="bEsci" class="hid" style="min-height:38px;background:transparent;color:#fff;border-color:#fff">Esci</button></header>
+<main>
+
+<section id="vLogin" class="card">
+  <h2>Accesso</h2>
+  <label for="pin">Il tuo PIN personale</label>
+  <input id="pin" inputmode="numeric" type="password" autocomplete="off" maxlength="8" placeholder="PIN">
+  <div class="btns"><button class="pri" id="bLogin">Entra</button></div>
+  <div class="msg" id="mLogin"></div>
+</section>
+
+<div id="vApp" class="hid">
+<section class="card">
+  <h2><span class="n">1</span>Prodotto</h2>
+  <label for="cod">EAN o codice (interno o del fornitore)</label>
+  <div class="row"><input id="cod" inputmode="search" autocomplete="off" placeholder="Spara o scrivi il codice"><button id="bCerca" class="dark" style="flex:0 0 auto">Cerca</button></div>
+  <div class="btns"><button id="bScan">Scansiona codice a barre</button></div>
+  <div id="scan"></div>
+  <div class="msg" id="mCerca"></div>
+  <div id="prod" class="hid" style="margin-top:12px"></div>
+</section>
+
+<section class="card" id="sFoto">
+  <h2><span class="n">2</span>Foto del capo</h2>
+  <p class="mut" style="margin:0">Capo steso o appeso, ben illuminato, intero nell'inquadratura.</p>
+  <div class="btns"><button class="dark" id="bCam">Scatta foto</button><button id="bGal">Dalla galleria</button></div>
+  <input id="fCam" type="file" accept="image/*" capture="environment" class="hid">
+  <input id="fGal" type="file" accept="image/*" class="hid">
+  <div class="gal" id="gal"></div>
+</section>
+
+<section class="card" id="sIA">
+  <h2><span class="n">3</span>Versione per il catalogo</h2>
+  <p class="mut" style="margin:0">Scegli lo stile: Gemini crea l'immagine partendo dalla tua foto. Poi tocca "Usa" sulle foto da mettere nel catalogo (la prima scelta è la copertina).</p>
+  <div class="btns">
+    <button id="iaPulito" data-stile="pulito" disabled>Sfondo bianco</button>
+    <button id="iaIndossato" data-stile="indossato" disabled>Indossato</button>
+    <button id="iaAmbientato" data-stile="ambientato" disabled>Ambientato</button>
+  </div>
+  <div class="msg" id="mIA"></div>
+</section>
+
+<section class="card">
+  <h2><span class="n">4</span>Dati della scheda</h2>
+  <div class="btns" style="margin-top:0"><button id="bTesti" disabled>Scrivi i testi con l'IA</button></div>
+  <div class="msg" id="mTesti"></div>
+  <div class="row"><div><label for="brand">Marchio</label><input id="brand"></div><div><label for="stagione">Stagione</label><input id="stagione" list="lStag" placeholder="es. AI26"></div></div>
+  <div class="row"><div><label for="prodotto">Prodotto</label><input id="prodotto" list="lProd" placeholder="es. TUTINA"></div><div><label for="sottocat">Sottocategoria</label><input id="sottocat" list="lSott"></div></div>
+  <div class="row"><div><label for="tipo">Per chi</label><input id="tipo" list="lTipi" placeholder="es. NEONATO"></div><div><label for="materiale">Materiale</label><input id="materiale" list="lMat"></div></div>
+  <div class="row"><div><label for="colore">Colore</label><input id="colore"></div><div><label for="taglie">Taglie</label><input id="taglie"></div></div>
+  <label for="descr">Descrizione per il cliente</label>
+  <textarea id="descr"></textarea>
+  <datalist id="lStag"></datalist><datalist id="lProd"></datalist><datalist id="lSott"></datalist><datalist id="lTipi"></datalist><datalist id="lMat"></datalist>
+</section>
+
+<section class="card">
+  <h2><span class="n">5</span>Invia</h2>
+  <p class="mut" style="margin:0">La scheda arriva al titolare nel Catalog Manager ("Da caricare"): va sul catalogo solo dopo la sua approvazione.</p>
+  <div class="btns"><button class="pri" id="bInvia" disabled>Invia per approvazione</button><button id="bNuova">Nuova scheda</button></div>
+  <div class="msg" id="mInvia"></div>
+</section>
+
+<section class="card">
+  <h2>Ultime schede inviate</h2>
+  <div class="list" id="lista"><span class="mut">—</span></div>
+</section>
+</div>
+</main>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const S={token:null,prod:null,foto:[],sel:[],elenchi:null,lavoro:false};
+const SS={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=(id,t,k)=>{const e=$(id);e.innerHTML=t;e.className='msg on '+(k||'')};
+const hush=id=>{$(id).className='msg'};
+const eur=n=>n?Number(n).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'';
+
+function call(fn,...args){
+  return new Promise((ok,ko)=>{
+    google.script.run.withSuccessHandler(ok).withFailureHandler(e=>{
+      const m=(e&&e.message)||String(e);
+      if(/SESSIONE_SCADUTA/.test(m)){esci('Sessione scaduta: rientra con il PIN.');}
+      ko(new Error(m.replace(/^Error:\s*/,'')));
+    })[fn](...args);
+  });
+}
+
+/* ---------- accesso ---------- */
+async function entra(){
+  const pin=$('pin').value.trim(); if(!pin)return;
+  $('bLogin').disabled=true; say('mLogin','<span class="spin"></span>Controllo…');
+  try{ const r=await call('login',pin); avvia(r); SS.set('ac_sess',JSON.stringify(r)); }
+  catch(e){ say('mLogin',esc(e.message),'err'); }
+  finally{ $('bLogin').disabled=false; }
+}
+function avvia(r){
+  S.token=r.token; S.elenchi=r.elenchi||{};
+  $('chi').textContent=r.nome+(r.negozio?' · '+r.negozio:'');
+  $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid'); $('bEsci').classList.remove('hid');
+  const fill=(id,arr)=>{$(id).innerHTML=(arr||[]).map(x=>'<option value="'+esc(x)+'">').join('')};
+  fill('lStag',S.elenchi.stagioni);fill('lProd',S.elenchi.prodotti);fill('lSott',S.elenchi.sottocategorie);fill('lTipi',S.elenchi.tipi);fill('lMat',S.elenchi.materiali);
+  caricaLista();
+}
+function esci(msg){
+  S.token=null; SS.set('ac_sess',null);
+  $('vApp').classList.add('hid'); $('vLogin').classList.remove('hid'); $('bEsci').classList.add('hid');
+  $('chi').textContent='Accesso commesse'; $('pin').value='';
+  if(msg)say('mLogin',esc(msg),'err');
+}
+$('bLogin').onclick=entra; $('pin').onkeydown=e=>{if(e.key==='Enter')entra()};
+$('bEsci').onclick=()=>esci();
+try{const s=JSON.parse(SS.get('ac_sess')||'null'); if(s&&s.token)avvia(s);}catch(e){}
+
+/* ---------- 1. prodotto ---------- */
+async function cerca(){
+  const q=$('cod').value.trim(); if(!q)return;
+  $('bCerca').disabled=true; say('mCerca','<span class="spin"></span>Cerco in BIGDATA…'); $('prod').classList.add('hid');
+  try{
+    const p=await call('cercaProdotto',S.token,q);
+    hush('mCerca');
+    if(!p.trovato){
+      S.prod={codice:q};
+      say('mCerca','Codice <b>'+esc(q)+'</b> non trovato in BIGDATA. Puoi continuare compilando a mano marchio e dati: il titolare lo collegherà dopo.','err');
+      $('brand').value=''; aggiorna(); return;
+    }
+    S.prod=p;
+    $('brand').value=p.brand||''; $('taglie').value=(p.taglie||[]).join(', '); $('colore').value=p.coloreLetto||'';
+    $('prod').innerHTML='<div class="prod"><b>'+esc(p.brand||'—')+' · '+esc(p.descrizione||'')+'</b>'+
+      '<span class="mut">Codice '+esc(p.codice||'—')+' · interno '+esc(p.codiceInterno||'—')+(p.ean?' · EAN '+esc(p.ean):'')+'</span>'+
+      (p.prezzo?'<span>Prezzo al pubblico: <b>'+eur(p.prezzo)+'</b></span>':'')+
+      '<span class="mut">Taglie: '+esc((p.taglie||[]).join(', ')||'—')+'</span>'+
+      (p.fotoGia?'<span style="color:var(--acc);font-weight:600">Attenzione: per questo codice ci sono già '+p.fotoGia+' foto in Gestione immagini.</span>':'')+
+      '</div>'+(p.colori&&p.colori.length>1?'<label>Colore che stai fotografando</label><div class="chips" id="chips">'+
+      p.colori.map(c=>'<button class="chip" aria-pressed="'+(c===$('colore').value)+'">'+esc(c)+'</button>').join('')+'</div>':'');
+    $('prod').classList.remove('hid');
+    const ch=$('chips'); if(ch)ch.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;ch.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));$('colore').value=b.textContent;};
+    aggiorna();
+  }catch(e){ say('mCerca',esc(e.message),'err'); }
+  finally{ $('bCerca').disabled=false; }
+}
+$('bCerca').onclick=cerca; $('cod').onkeydown=e=>{if(e.key==='Enter')cerca()};
+
+let scanner=null;
+$('bScan').onclick=async()=>{
+  const box=$('scan');
+  if(scanner){try{await scanner.stop()}catch(e){} scanner=null; box.style.display='none'; $('bScan').textContent='Scansiona codice a barre'; return;}
+  if(typeof Html5Qrcode==='undefined'){say('mCerca','Lettore non disponibile su questo telefono: scrivi il codice.','err');return;}
+  box.style.display='block'; $('bScan').textContent='Chiudi lettore';
+  scanner=new Html5Qrcode('scan');
+  try{
+    await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:120}},txt=>{
+      $('cod').value=txt; scanner.stop().catch(()=>{}); scanner=null; box.style.display='none'; $('bScan').textContent='Scansiona codice a barre'; cerca();
+    });
+  }catch(e){ scanner=null; box.style.display='none'; $('bScan').textContent='Scansiona codice a barre'; say('mCerca','Fotocamera non disponibile: '+esc(e.message||e),'err'); }
+};
+
+/* ---------- 2. foto ---------- */
+$('bCam').onclick=()=>$('fCam').click(); $('bGal').onclick=()=>$('fGal').click();
+$('fCam').onchange=$('fGal').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f)return;
+  const img=await riduci(f);
+  S.foto=[{...img,tipo:'originale'}]; S.sel=[0]; disegna(); aggiorna();
+};
+function riduci(file){
+  return new Promise((ok,ko)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');
+      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.86);ok({mime:'image/jpeg',base64:d.split(',')[1]});};
+    im.onerror=()=>ko(new Error('Immagine non leggibile'));im.src=u;});
+}
+const NOMI={originale:'Foto originale',pulito:'Sfondo bianco',indossato:'Indossato',ambientato:'Ambientato'};
+function disegna(){
+  $('gal').innerHTML=S.foto.map((f,i)=>{const pos=S.sel.indexOf(i);
+    return '<div class="ph'+(pos>=0?' sel':'')+'"><img src="data:'+f.mime+';base64,'+f.base64+'" alt="'+esc(NOMI[f.tipo]||'')+'">'+
+      '<button data-i="'+i+'" class="'+(pos>=0?'pri':'')+'">'+(pos===0?'★ Copertina':pos>0?'Usata '+(pos+1):'Usa')+'</button>'+
+      '<span class="tag">'+esc(NOMI[f.tipo]||f.tipo)+'</span></div>';}).join('');
+}
+$('gal').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const i=+b.dataset.i,p=S.sel.indexOf(i);
+  if(p>=0)S.sel.splice(p,1);else S.sel.push(i); disegna(); aggiorna();};
+
+/* ---------- 3. IA immagine ---------- */
+document.querySelectorAll('#sIA button[data-stile]').forEach(b=>b.onclick=async()=>{
+  if(!S.foto.length||S.lavoro)return;
+  const st=b.dataset.stile; S.lavoro=true; aggiorna();
+  say('mIA','<span class="spin"></span>Gemini sta creando la versione «'+NOMI[st]+'»… (30-60 secondi)');
+  try{
+    const r=await call('generaImmagine',S.token,S.foto[0].base64,S.foto[0].mime,st,info());
+    S.foto.push({base64:r.base64,mime:r.mime,tipo:st});
+    if(S.sel.length===1&&S.sel[0]===0)S.sel=[S.foto.length-1,0]; else S.sel.push(S.foto.length-1);
+    disegna(); say('mIA','Fatto. Immagini IA ancora disponibili oggi: '+r.restanti+'.','ok');
+  }catch(e){ say('mIA',esc(e.message),'err'); }
+  finally{ S.lavoro=false; aggiorna(); }
+});
+function info(){return {brand:$('brand').value,descrizione:(S.prod&&S.prod.descrizione)||$('prodotto').value,taglie:$('taglie').value,tipo:$('tipo').value,codice:(S.prod&&S.prod.codice)||'',colori:(S.prod&&S.prod.colori)||[]};}
+
+/* ---------- 4. testi ---------- */
+$('bTesti').onclick=async()=>{
+  if(S.lavoro)return; S.lavoro=true; aggiorna();
+  say('mTesti','<span class="spin"></span>Scrivo la scheda…');
+  try{
+    const f=S.foto[0]||{};
+    const t=await call('generaTesti',S.token,f.base64||'',f.mime||'',info());
+    ['prodotto','descr','sottocat','tipo','materiale'].forEach((id,i)=>{const v=[t.prodotto,t.descrizione,t.sottocategoria,t.tipo,t.materiale][i];if(v)$(id).value=v;});
+    say('mTesti','Testi pronti: controllali e correggi se serve.','ok');
+  }catch(e){ say('mTesti',esc(e.message),'err'); }
+  finally{ S.lavoro=false; aggiorna(); }
+};
+
+/* ---------- 5. invio ---------- */
+$('bInvia').onclick=async()=>{
+  if(S.lavoro)return;
+  if(!$('brand').value.trim()){say('mInvia','Scrivi il marchio.','err');$('brand').focus();return;}
+  if(!$('prodotto').value.trim()){say('mInvia','Scrivi il prodotto (es. TUTINA, POLO).','err');$('prodotto').focus();return;}
+  S.lavoro=true; aggiorna(); say('mInvia','<span class="spin"></span>Salvo foto e scheda…');
+  const p=S.prod||{};
+  try{
+    const r=await call('salvaScheda',S.token,{
+      immagini:S.sel.map(i=>S.foto[i]), brand:$('brand').value, prodotto:$('prodotto').value, colore:$('colore').value,
+      taglie:$('taglie').value, codice:p.codice||$('cod').value.trim(), codiceInterno:p.codiceInterno||'', ean:p.ean||'',
+      stagione:$('stagione').value, tipo:$('tipo').value, materiale:$('materiale').value, sottocategoria:$('sottocat').value, descrizione:$('descr').value
+    });
+    say('mInvia','Inviata ✔ (scheda '+esc(r.id)+'). Ora è nella lista "Da caricare" del Catalog Manager, in attesa di approvazione.','ok');
+    $('bInvia').dataset.fatto='1'; caricaLista();
+  }catch(e){ say('mInvia',esc(e.message),'err'); }
+  finally{ S.lavoro=false; aggiorna(); }
+};
+$('bNuova').onclick=()=>{
+  S.prod=null;S.foto=[];S.sel=[];delete $('bInvia').dataset.fatto;
+  ['cod','brand','stagione','prodotto','sottocat','tipo','materiale','colore','taglie','descr'].forEach(id=>$(id).value='');
+  $('prod').classList.add('hid');$('gal').innerHTML='';['mCerca','mIA','mTesti','mInvia'].forEach(hush);aggiorna();
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+function aggiorna(){
+  const hoFoto=S.foto.length>0;
+  document.querySelectorAll('#sIA button[data-stile]').forEach(b=>b.disabled=!hoFoto||S.lavoro);
+  $('bTesti').disabled=S.lavoro||(!hoFoto&&!S.prod);
+  $('bInvia').disabled=S.lavoro||!S.sel.length||!!$('bInvia').dataset.fatto;
+}
+async function caricaLista(){
+  try{const l=await call('mieSchede',S.token);
+    $('lista').innerHTML=l.length?l.map(x=>'<div class="it"><b>'+esc(x.dettagli.split(' | ')[0])+'</b><br><span class="mut">'+esc(x.data)+' · '+esc(x.utente)+' · '+esc(x.negozio)+' · cod. '+esc(x.codice)+'</span></div>').join(''):'<span class="mut">Nessuna scheda ancora.</span>';
+  }catch(e){}
+}
+aggiorna();
+})();
+</script>
+</body>
+</html>
