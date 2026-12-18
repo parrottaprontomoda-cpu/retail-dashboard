@@ -1,0 +1,63 @@
+# Ogni modifica alla cartella whatsapp-bot viene caricata da sola su Google Apps Script con CLASP.
+# Segreti da creare in GitHub → Settings → Secrets and variables → Actions:
+#   CLASPRC_JSON               contenuto del file .clasprc.json creato da "clasp login" sul tuo PC
+#   APPS_SCRIPT_ID             ID del progetto Apps Script del bot
+#   APPS_SCRIPT_DEPLOYMENT_ID  (facoltativo) ID della distribuzione web app: se c'è, aggiorna anche l'URL pubblico
+# Finché i segreti non ci sono, il lavoro si ferma senza errori.
+
+name: WhatsApp bot → Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'whatsapp-bot/**'
+      - '.github/workflows/whatsapp-bot-clasp.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: whatsapp-bot-clasp
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+      APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+    steps:
+      - name: Controllo configurazione
+        id: cfg
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
+            echo "::notice::CLASP non ancora configurato (mancano CLASPRC_JSON o APPS_SCRIPT_ID): nessun caricamento."
+            echo "pronto=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "pronto=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.pronto == 'si'
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.pronto == 'si'
+        with:
+          node-version: 20
+
+      - name: Installa CLASP
+        if: steps.cfg.outputs.pronto == 'si'
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Carica il codice su Apps Script
+        if: steps.cfg.outputs.pronto == 'si'
+        working-directory: whatsapp-bot
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"src"}' "$APPS_SCRIPT_ID" > .clasp.json
+          clasp push --force
+
+      - name: Aggiorna la web app (stesso URL)
+        if: steps.cfg.outputs.pronto == 'si' && env.APPS_SCRIPT_DEPLOYMENT_ID != ''
+        working-directory: whatsapp-bot
+        run: clasp deploy --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
