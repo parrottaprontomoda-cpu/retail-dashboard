@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Scanner Cassa</title>
+<link rel="icon" href="../cassa-pro-gold-icona.png">
+<!-- Scanner della Cassa Pro Gold: legge un codice a barre e lo rimanda alla scheda della cassa che l'ha aperto.
+     Non salva e non invia nulla altrove. html5-qrcode 2.3.9 e' copiata qui: non si aggiorna da sola. -->
+<script src="html5-qrcode.min.js"></script>
+<style>
+  body { font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; background: #111; color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
+  #reader { width: 100%; max-width: 440px; }
+  #msg { font-size: 17px; line-height: 1.4; text-align: center; margin: 14px 0; max-width: 440px; white-space: pre-line; }
+  #codice { font-size: 26px; font-weight: bold; word-break: break-all; text-align: center; }
+  button { width: 100%; max-width: 440px; padding: 15px; margin-top: 10px; border: 0; border-radius: 10px; font-size: 16px; font-weight: bold; color: #fff; background: #1a73e8; }
+  #chiudi { background: #c62828; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="reader"></div>
+<div id="msg">Inquadra il codice a barre</div>
+<div id="codice"></div>
+<button id="riprova" hidden>RIPROVA</button>
+<button id="copia" hidden>COPIA IL CODICE</button>
+<button id="chiudi">CHIUDI E TORNA ALLA CASSA</button>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var par = new URLSearchParams(location.hash.slice(1));
+  var origine = par.get('o') || '', chiave = par.get('k') || '';
+  // il codice si manda solo a pagine Apps Script di Google
+  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(origine)) origine = '';
+  var F = Html5QrcodeSupportedFormats, lettore = null, fatto = false;
+
+  function avvia() {
+    $('riprova').hidden = true;
+    $('msg').textContent = 'Inquadra il codice a barre';
+    lettore = new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.CODE_128, F.CODE_39], verbose: false });
+    lettore.start({ facingMode: 'environment' }, { fps: 25, qrbox: { width: 280, height: 100 }, aspectRatio: 1.0 }, letto)
+      .catch(function (e) {
+        lettore = null;
+        $('msg').textContent = /NotAllowed|Permission/i.test(String(e))
+          ? "La fotocamera e' bloccata per questa pagina.\nTocca l'icona a sinistra dell'indirizzo, poi Autorizzazioni, Fotocamera, Consenti. Poi premi RIPROVA."
+          : "La fotocamera non parte. Chiudi le altre app che la usano e premi RIPROVA.";
+        $('riprova').hidden = false;
+      });
+  }
+  function letto(testo) {
+    if (fatto) return; fatto = true;
+    var codice = String(testo).trim();
+    $('codice').textContent = codice;
+    if (navigator.vibrate) navigator.vibrate(80);
+    var inviato = false;
+    try {
+      if (window.opener && origine && chiave) {
+        window.opener.postMessage({ tipo: 'cassa-scanner', chiave: chiave, codice: codice }, origine);
+        inviato = true;
+      }
+    } catch (e) {}
+    $('msg').textContent = inviato ? 'Codice inviato alla cassa' : 'Codice letto. Copialo e incollalo nella cassa:';
+    $('copia').hidden = false;
+    var fine = function () { if (inviato) setTimeout(function () { window.close(); }, 250); };
+    lettore.stop().then(fine, fine);
+  }
+  $('riprova').onclick = avvia;
+  $('chiudi').onclick = function () { window.close(); };
+  $('copia').onclick = function () { navigator.clipboard.writeText($('codice').textContent).then(function () { $('copia').textContent = 'COPIATO'; }); };
+  avvia();
+})();
+</script>
+</body>
+</html>
