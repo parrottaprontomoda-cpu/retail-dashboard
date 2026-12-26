@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>POS Mobile</title>
+<meta name="apple-mobile-web-app-title" content="POS Mobile">
+<meta name="application-name" content="POS Mobile">
+<meta name="theme-color" content="#14388a">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icona-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icona-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icona-180.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#14388a;color:#fff;font:17px/1.5 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+  main{width:100%;max-width:400px;text-align:center}
+  img{width:112px;height:112px;border-radius:25px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  h1{font-size:24px;margin:16px 0 4px}
+  p{margin:4px 0}
+  .box{background:#fff;color:#1c2b26;border-radius:16px;padding:16px 18px;margin:20px 0;text-align:left}
+  .box h2{font-size:17px;margin:0 0 6px}
+  .box h2:not(:first-child){margin-top:16px}
+  ol{margin:0;padding-left:22px}
+  a.apri{display:block;background:#ff9d2e;color:#2b1f00;font-weight:700;text-decoration:none;border-radius:14px;padding:15px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img src="icona-192.png" alt="">
+  <h1>POS Mobile</h1>
+  <p id="stato">Apro il POS…</p>
+  <div class="box" id="guida" hidden>
+    <h2>Android (Chrome)</h2>
+    <ol><li>Tocca i tre puntini in alto a destra</li><li>Tocca <b>Aggiungi a schermata Home</b></li><li>Conferma con <b>Aggiungi</b></li></ol>
+    <h2>iPhone (Safari)</h2>
+    <ol><li>Tocca il pulsante <b>Condividi</b></li><li>Tocca <b>Aggiungi alla schermata Home</b></li><li>Conferma con <b>Aggiungi</b></li></ol>
+  </div>
+  <a class="apri" id="apri" hidden>Apri il POS</a>
+</main>
+<script>
+// L'indirizzo del programma NON è scritto qui: arriva dal collegamento personale (dopo il #).
+// Qui c'è solo l'impronta, per aprire quel programma e nessun altro.
+(async function () {
+  var IMPRONTA = '54738e6ef1c602336dfa93bcca88586795a9270450554761a31e298bdcaea11c';
+  var stato = document.getElementById('stato'), apri = document.getElementById('apri');
+  var id = location.hash.slice(1);
+  var ok = false;
+  if (/^AKfycb[\w-]+$/.test(id)) {
+    var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+    ok = Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('') === IMPRONTA;
+  }
+  if (!ok) { stato.textContent = 'Collegamento non valido: usa quello completo che hai ricevuto.'; return; }
+  var url = 'https://script.google.com/macros/s/' + id + '/exec';
+  apri.href = url; apri.hidden = false;
+  if (new URLSearchParams(location.search).has('installa')) {
+    // Prima apertura: mostra le istruzioni e lascia nella barra l'indirizzo che l'icona deve salvare
+    history.replaceState(null, '', location.pathname + location.hash);
+    stato.textContent = "Metti l'icona sul telefono:";
+    document.getElementById('guida').hidden = false;
+    return;
+  }
+  location.replace(url);
+})();
+</script>
+</body>
+</html>
