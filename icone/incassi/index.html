@@ -161,8 +161,9 @@
     }
     var sensore = false;
     try { sensore = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { /* non disponibile */ }
-    if (!sensore) { mostra('', 'Apro il gestionale…'); location.href = url; return; }
-    if (leggi().codice) sblocca(); else mostra('modulo', '');
+    if (leggi().codice) return sblocca();
+    // niente salti automatici: se il telefono non segnala il sensore lo si dice, e si può provare lo stesso
+    mostra('modulo', '', sensore ? '' : "Il telefono non segnala il sensore: apri questa pagina con Chrome e controlla di avere impronta e blocco schermo attivi. Puoi provare lo stesso.");
   }
   avvio();
 })();
