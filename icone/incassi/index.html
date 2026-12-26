@@ -25,6 +25,13 @@
   .box h2:not(:first-child){margin-top:16px}
   ol{margin:0;padding-left:22px}
   a.apri{display:block;background:#ffc53d;color:#2b1f00;font-weight:700;text-decoration:none;border-radius:14px;padding:15px}
+  button{width:100%;font:inherit;font-weight:700;border:0;border-radius:14px;padding:15px;background:#ffc53d;color:#2b1f00;margin-top:12px;cursor:pointer}
+  button:disabled{opacity:.6}
+  input{width:100%;font-size:26px;text-align:center;letter-spacing:8px;padding:14px;border:0;border-radius:12px;color:#222;background:#fff}
+  input::placeholder{letter-spacing:2px;font-size:18px;color:#767676}
+  form{margin-top:20px}
+  a.altro{display:inline-block;color:#fff;margin-top:20px;padding:8px}
+  #errore{min-height:26px;font-weight:700;color:#ffe08a;margin-top:10px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -32,38 +39,132 @@
 <main>
   <img src="icona-192.png" alt="">
   <h1>Incassi</h1>
-  <p id="stato">Apro il gestionale…</p>
+  <p id="stato">Un momento…</p>
   <div class="box" id="guida" hidden>
     <h2>Android (Chrome)</h2>
     <ol><li>Tocca i tre puntini in alto a destra</li><li>Tocca <b>Aggiungi a schermata Home</b></li><li>Conferma con <b>Aggiungi</b></li></ol>
     <h2>iPhone (Safari)</h2>
     <ol><li>Tocca il pulsante <b>Condividi</b></li><li>Tocca <b>Aggiungi alla schermata Home</b></li><li>Conferma con <b>Aggiungi</b></li></ol>
   </div>
-  <a class="apri" id="apri" hidden>Apri il gestionale</a>
+  <form id="modulo" hidden autocomplete="off">
+    <p>Inserisci il PIN una volta sola: poi basterà l'impronta.</p>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN di 6 cifre" placeholder="PIN">
+    <button id="attiva" type="submit">Attiva l'impronta</button>
+  </form>
+  <button id="sblocca" type="button" hidden>Sblocca con l'impronta</button>
+  <p id="errore" role="alert"></p>
+  <a class="altro" id="apri" hidden>Entra con il PIN</a>
 </main>
 <script>
 // L'indirizzo del programma NON è scritto qui: arriva dal collegamento personale (dopo il #).
-// Qui c'è solo l'impronta, per aprire quel programma e nessun altro.
-(async function () {
-  var IMPRONTA = '93484f8f2e615e31a8c45378505228b0078f730984d81e2963106366f19fb746';
-  var stato = document.getElementById('stato'), apri = document.getElementById('apri');
-  var id = location.hash.slice(1);
-  var ok = false;
-  if (/^AKfycb[\w-]+$/.test(id)) {
-    var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
-    ok = Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('') === IMPRONTA;
+// Qui c'è solo l'impronta digitale dell'indirizzo, per aprire quel programma e nessun altro.
+// Il PIN si controlla sul server; il telefono conserva solo un codice suo, revocabile.
+(function () {
+  var IMPRONTA = '93484f8f2e615e31a8c45378505228b0078f730984d81e2963106366f19fb746', CHIAVE = 'incassi_telefono';
+  var $ = function (id) { return document.getElementById(id); };
+  var url = '', occupato = false;
+
+  function leggi() { try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch (e) { return {}; } }
+  function salva(o) { try { localStorage.setItem(CHIAVE, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+  function daB64(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+  function caso(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+
+  async function chiedi(dati) {
+    var r = await fetch(url, { method: 'POST', body: JSON.stringify(dati), credentials: 'omit' });
+    return r.json();
   }
-  if (!ok) { stato.textContent = 'Collegamento non valido: usa quello completo che hai ricevuto.'; return; }
-  var url = 'https://script.google.com/macros/s/' + id + '/exec';
-  apri.href = url; apri.hidden = false;
-  if (new URLSearchParams(location.search).has('installa')) {
-    // Prima apertura: mostra le istruzioni e lascia nella barra l'indirizzo che l'icona deve salvare
-    history.replaceState(null, '', location.pathname + location.hash);
-    stato.textContent = "Metti l'icona sul telefono:";
-    document.getElementById('guida').hidden = false;
-    return;
+
+  function mostra(cosa, testo, errore) {
+    $('stato').textContent = testo;
+    $('errore').textContent = errore || '';
+    $('modulo').hidden = cosa !== 'modulo';
+    $('sblocca').hidden = cosa !== 'sblocca';
+    $('apri').hidden = !url;
   }
-  location.replace(url);
+
+  function nomeTelefono() {
+    var u = navigator.userAgent;
+    return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Computer';
+  }
+
+  async function sblocca() {
+    if (occupato) return;
+    occupato = true;
+    var t = leggi();
+    mostra('', "Appoggia il dito o guarda il telefono…");
+    try {
+      await navigator.credentials.get({ publicKey: { challenge: caso(32), timeout: 60000, userVerification: 'required',
+        allowCredentials: [{ type: 'public-key', id: daB64(t.chiave), transports: ['internal'] }] } });
+    } catch (e) {
+      occupato = false;
+      return mostra('sblocca', 'Tocca per entrare');
+    }
+    mostra('', 'Apro il gestionale…');
+    try {
+      var r = await chiedi({ azione: 'entra', telefono: t.codice });
+      if (r.biglietto) { location.href = url + '#t=' + r.biglietto; setTimeout(function () { occupato = false; mostra('sblocca', 'Tocca per entrare'); }, 4000); return; }
+      occupato = false;
+      if (r.revocato) { salva({}); return mostra('modulo', '', 'Questo telefono non è più abilitato.'); }
+      mostra('sblocca', 'Tocca per entrare', r.errore);
+    } catch (e) {
+      occupato = false;
+      mostra('sblocca', 'Tocca per entrare', 'Collegamento non riuscito: controlla internet.');
+    }
+  }
+
+  async function attiva(ev) {
+    ev.preventDefault();
+    var pin = $('pin').value.trim(), b = $('attiva');
+    if (b.disabled) return;
+    if (!/^\d{6}$/.test(pin)) { $('errore').textContent = 'Il PIN ha 6 cifre.'; return; }
+    b.disabled = true; $('errore').textContent = '';
+    try {
+      var t = leggi();
+      if (!t.chiave) {
+        // prima l'impronta (serve il tocco appena fatto), poi il controllo del PIN sul server
+        var c = await navigator.credentials.create({ publicKey: { challenge: caso(32), timeout: 60000,
+          rp: { name: 'Incassi' }, user: { id: caso(16), name: 'Incassi', displayName: 'Incassi' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' } } });
+        t = { chiave: b64(c.rawId) };
+        salva(t);
+      }
+      var r = await chiedi({ azione: 'abilita', pin: pin, nome: nomeTelefono() });
+      $('pin').value = '';
+      if (!r.telefono) { $('errore').textContent = r.errore || 'Attivazione non riuscita.'; return; }
+      t.codice = r.telefono;
+      if (!salva(t)) { $('errore').textContent = 'Il telefono non permette di salvare: esci dalla navigazione in incognito.'; return; }
+      mostra('sblocca', 'Impronta attivata ✅');
+    } catch (e) {
+      $('errore').textContent = e && e.name === 'NotAllowedError' ? 'Impronta annullata: riprova.' : e && e.name === 'TypeError' ? 'Collegamento non riuscito: controlla internet.' : "Impronta non disponibile su questo telefono: entra con il PIN.";
+    } finally { b.disabled = false; }
+  }
+
+  async function avvio() {
+    var id = location.hash.slice(1), ok = false;
+    if (/^AKfycb[\w-]+$/.test(id)) {
+      var h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+      ok = Array.from(new Uint8Array(h)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('') === IMPRONTA;
+    }
+    if (!ok) return mostra('', 'Collegamento non valido: usa quello completo che hai ricevuto.');
+    url = 'https://script.google.com/macros/s/' + id + '/exec';
+    $('apri').href = url;
+    $('sblocca').onclick = sblocca;
+    $('modulo').onsubmit = attiva;
+    if (new URLSearchParams(location.search).has('installa')) {
+      // Prima apertura: istruzioni, e nella barra resta l'indirizzo che l'icona deve salvare
+      history.replaceState(null, '', location.pathname + location.hash);
+      mostra('', "Metti l'icona sul telefono:");
+      $('guida').hidden = false;
+      return;
+    }
+    var sensore = false;
+    try { sensore = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { /* non disponibile */ }
+    if (!sensore) { mostra('', 'Apro il gestionale…'); location.href = url; return; }
+    if (leggi().codice) sblocca(); else mostra('modulo', '');
+  }
+  avvio();
 })();
 </script>
 </body>
