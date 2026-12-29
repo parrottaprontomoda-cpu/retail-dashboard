@@ -950,6 +950,12 @@ function condizioni(o, c) {
     return `Pagamento a ${c.giorniConc || c.giorniEff} giorni, come da nostri accordi.`;
 }
 
+// Lo sconto va solo a chi paga abitualmente entro 30 giorni (dati reali del conto, nessun insoluto) e vale per pagamento per cassa.
+// Agli altri il messaggio si manda lo stesso, ma senza sconto e senza l'immagine con la percentuale.
+const GG_SCONTO = 30;
+function meritaSconto(c) { return c.fontePag === 'reali' && c.giorniEff <= GG_SCONTO && !(+c.insoluti > 0); }
+function senzaSconto(o, c) { return +(o && o.sconto) > 0 && !meritaSconto(c); }
+
 // ---------- Immagine promozionale dell'offerta ----------
 // Immagine 1080x1080 disegnata nel browser, in tre modalità:
 //  - PRODOTTI: foto dei prodotti del catalogo (scelte a mano o automatiche dai brand dell'offerta),
@@ -1569,6 +1575,7 @@ const suTelefono = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) |
 // Telefono: tieni premuto sul campo di scrittura → Incolla. Computer: Ctrl+V.
 function inviaConImmagine(cod) {
     const o = offertaCampagna();
+    if (senzaSconto(o, cliente(cod))) { toast('Cliente senza sconto: invio solo il testo, perché l\'immagine riporta la percentuale.', 'warning'); invia(cod, 'WhatsApp'); return; }
     const pb = PROMO_BLOB && o && PROMO_BLOB.id === o.id ? PROMO_BLOB : null;
     if (!pb) { toast('Immagine non ancora pronta: invio solo il testo.', 'warning'); invia(cod, 'WhatsApp'); return; }
     const telefono = suTelefono();
@@ -1598,6 +1605,7 @@ function condividiImmagine(cod) {
     const c = cliente(cod), r = rigaCampagna(cod);
     const testo = r.querySelector('.cmp-msg').value;
     const o = offertaCampagna();
+    if (senzaSconto(o, c)) { toast('Cliente senza sconto: invio solo il testo, perché l\'immagine riporta la percentuale.', 'warning'); invia(cod, 'WhatsApp'); return; }
     const pb = PROMO_BLOB && o && PROMO_BLOB.id === o.id ? PROMO_BLOB : null;
     if (!pb) { toast('Immagine non ancora pronta, riprova tra un attimo.', 'warning'); return; }
     const file = new File([pb.jpg], pb.nome, { type: 'image/jpeg' });
@@ -1850,18 +1858,28 @@ function cambiaLinkForm(soloTesto) {
 }
 
 function componiMessaggio(o, c) {
-    const link = linkCatalogo(o, c);
-    const linkImg = (o && PROMO_CFG[o.id] && PROMO_CFG[o.id].bannerLink) || '';
+    const link = linkCatalogo(o, c), senza = senzaSconto(o, c), parla = /sconto|promo|offert|\d\s*%/i;
+    const linkImg = (!senza && o && PROMO_CFG[o.id] && PROMO_CFG[o.id].bannerLink) || '';
+    const notaSconto = +o.sconto > 0 && !senza ? `Lo sconto del ${o.sconto}% vale per pagamento per cassa, alla consegna.` : '';
     const rep = {
         '{CLIENTE}': c.nome, '{REFERENTE}': c.referente || c.nome, '{OFFERTA}': o.titolo,
-        '{DESCRIZIONE}': o.descrizione || '', '{SCONTO}': o.sconto || 0, '{SCADENZA}': o.al ? fmtD(o.al) : 'esaurimento scorte',
-        '{CONDIZIONI}': condizioni(o, c), '{CATEGORIA}': (c.topCat[0] && c.topCat[0].cat) || 'articoli', '{BRAND}': brandPerMessaggio(o, c),
+        '{DESCRIZIONE}': senza && parla.test(o.descrizione || '') ? '' : (o.descrizione || ''), '{SCONTO}': o.sconto || 0, '{SCADENZA}': o.al ? fmtD(o.al) : 'esaurimento scorte',
+        '{CONDIZIONI}': notaSconto || condizioni(o, c), '{CATEGORIA}': (c.topCat[0] && c.topCat[0].cat) || 'articoli', '{BRAND}': brandPerMessaggio(o, c),
         '{AZIENDA}': (DATA.cfg && DATA.cfg.NOME_AZIENDA) || '',
         '{CATALOGO}': link ? '🛍️ Prezzi riservati e disponibilità sul suo catalogo: ' + link : '',
         '{IMMAGINE}': linkImg ? '🖼️ Guarda l\'offerta: ' + linkImg : ''
     };
     let t = o.messaggio || (TIPI[o.tipo] && TIPI[o.tipo].msg) ||
         `🎁 Buongiorno {REFERENTE}! Abbiamo un'offerta per {CLIENTE}: *{OFFERTA}*\n👉 {DESCRIZIONE}\n💳 {CONDIZIONI}\n{IMMAGINE}\n{CATALOGO}\n🤝 {AZIENDA}`;
+    if (senza && /\{SCONTO\}|sconto|\d\s*%/i.test(t)) {      // il testo parla dello sconto: messaggio neutro
+        t = `👋 Buongiorno {REFERENTE}! Abbiamo pensato a qualche articolo utile per {CLIENTE}.\n` + (parla.test(o.titolo || '') ? '' : '👉 {OFFERTA}\n') +
+            `👉 {DESCRIZIONE}\n📲 Vuole che le prepariamo una proposta? 😊\n{CATALOGO}\n🤝 {AZIENDA}`;
+    }
+    if (notaSconto && t.indexOf('{CONDIZIONI}') < 0) {
+        const n = '💶 {CONDIZIONI}\n', p = ['{IMMAGINE}', '{CATALOGO}', '{AZIENDA}'].map(k => t.indexOf(k)).filter(i => i >= 0).sort((a, b) => a - b)[0];
+        const a = p === undefined ? -1 : t.lastIndexOf('\n', p) + 1;
+        t = a < 0 ? t + '\n' + n.trim() : t.slice(0, a) + n + t.slice(a);
+    }
     // Link dell'immagine promozionale: se il messaggio non ha {IMMAGINE} lo aggiungo prima del link al catalogo / della firma
     if (linkImg && t.indexOf('{IMMAGINE}') < 0) {
         t = t.indexOf('{CATALOGO}') >= 0 ? t.replace('{CATALOGO}', '{IMMAGINE}\n{CATALOGO}')
@@ -3390,6 +3408,7 @@ function rigaCampagnaHtml(o, x, manuale) {
                 ${manuale ? `<span class="badge bg-primary">aggiunto a mano</span> <a href="#" class="small text-danger" onclick="togliDallaCampagna('${esc(c.codice)}');return false;">togli</a>` : ''}
                 ${badgeSeg(c.segmento)} ${badgeCls(c)} ${badgeFascia(c)}
                 <span class="small text-muted">pot. ${c.potenziale}</span>
+                ${+o.sconto > 0 ? (senzaSconto(o, c) ? `<span class="badge bg-warning text-dark" title="Sconto solo a chi paga di solito entro ${GG_SCONTO} giorni">senza sconto</span>` : `<span class="badge bg-success">sconto ${o.sconto}% per cassa</span>`) : ''}
                 ${CAT.clienti[String(c.codice || '').trim().toUpperCase()] ? '<span class="badge bg-light text-success border"><i class="fas fa-store me-1"></i>catalogo</span>' : '<span class="badge bg-light text-muted border" title="Senza codice del catalogo: il messaggio non avrà il link"><i class="fas fa-store-slash me-1"></i>no catalogo</span>'}
                 ${manuale ? x.v.motivi.map(m => `<span class="badge bg-secondary">fuori regole: ${esc(m)}</span>`).join(' ') : ''}
                 ${x.v.avvisi.map(a => `<span class="badge bg-warning text-dark">${esc(a)}</span>`).join(' ')}
@@ -3516,7 +3535,7 @@ async function personalizza(cod, btn) {
     const prompt = `Sei il commerciale di un'azienda di abbigliamento all'ingrosso in Italia. Riscrivi questo messaggio WhatsApp per il cliente, mantenendo TUTTI i dati dell'offerta (sconto, scadenza, condizioni di pagamento) senza inventarne di nuovi. Tono cordiale e professionale, massimo 7 righe, con 3-5 emoji pertinenti (come nel messaggio originale). Niente markdown, tranne l'*asterisco* per il grassetto di WhatsApp. Lascia i link esattamente come sono. Rispondi solo con il testo del messaggio.
 
 Profilo cliente: ${c.nome} (${c.citta}); segmento "${SEG[c.segmento].lbl}"; categorie preferite: ${c.topCat.map(t => t.cat).join(', ') || 'n.d.'}; brand preferiti: ${c._attivi.slice(0, 3).join(', ') || 'n.d.'}; trend acquisti ${c.trend === null ? 'n.d.' : c.trend + '%'}; ultimo acquisto ${c.giorniDaUltimo === null ? 'mai' : c.giorniDaUltimo + ' giorni fa'}.
-Offerta: ${o.titolo} – ${o.descrizione}.
+Offerta: ${senzaSconto(o, c) ? 'nessuno sconto per questo cliente: non nominare sconti o promozioni' : o.titolo + ' – ' + o.descrizione + (+o.sconto > 0 ? '. Lo sconto vale solo per pagamento per cassa alla consegna: scriverlo sempre' : '')}.
 
 Messaggio da riscrivere:
 ${ta.value}`;
