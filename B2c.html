@@ -214,7 +214,7 @@
   .nota { font-size: 12px; color: var(--mute); margin-top: 10px; line-height: 1.4; }
   .errore { color: var(--accent-d); font-size: 13px; margin-top: 8px; font-weight: 600; }
 
-  #avviso { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 22px; font-size: 13px; z-index: 50; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 90vw; text-align: center; }
+  #avviso { position: fixed; left: 50%; bottom: 160px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 22px; font-size: 13px; z-index: 50; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 90vw; text-align: center; }
   #avviso.show { opacity: 1; }
   /* condivisione WhatsApp */
   .card .condividi { position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; border: none; background: #25D366; color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
@@ -222,8 +222,9 @@
   .btn-share small { font-weight: 600; opacity: .9; }
   .btn-share.sec { background: #fff; color: #128C7E; border: 2px solid #25D366; padding: 10px; font-size: 14px; }
   /* ordine diretto su WhatsApp dalla scheda prodotto */
-  .btn-wa { display: flex; flex-direction: column; align-items: center; width: 100%; margin: 14px 0 6px; border: none; border-radius: 14px; padding: 14px 12px; background: #25D366; color: #fff; font-weight: 900; font-size: 17px; cursor: pointer; box-shadow: 0 3px 10px rgba(37,211,102,.35); }
-  .btn-wa small { font-weight: 600; font-size: 12.5px; opacity: .95; margin-top: 2px; }
+  .btn-wa { flex: 1 1 100%; display: flex; flex-direction: column; align-items: center; border: none; border-radius: 14px; padding: 12px; background: #128C4B; color: #fff; font: inherit; font-weight: 900; font-size: 17px; line-height: 1.25; cursor: pointer; }
+  .btn-wa small { font-weight: 600; font-size: 12.5px; margin-top: 2px; }
+  #v-prod .piede { flex-wrap: wrap; } #v-prod .piede .btn { padding: 11px; }
   /* condivisione Instagram */
   .btn-ig { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); margin-top: 0; }
   #v-ig { align-items: center; padding: 16px; } #v-ig .foglio { border-radius: 18px; max-width: 420px; max-height: 94vh; }
@@ -429,7 +430,7 @@
   <div class="foglio">
     <button class="x" onclick="chiudiProdotto()" aria-label="Chiudi">×</button>
     <div class="scorri" id="prod-corpo"></div>
-    <div class="piede"><button class="btn sec" onclick="chiudiProdotto()">← Continua</button><button class="btn" id="prod-vai" onclick="vaiOrdine()">🛒 Il mio ordine</button></div>
+    <div class="piede"><button class="btn-wa" id="prod-tieni" onclick="tenetemelo(GRUPPI.find(x => x.key === APERTO))"></button><button class="btn sec" onclick="chiudiProdotto()">← Continua</button><button class="btn" id="prod-vai" onclick="vaiOrdine()">🛒 Il mio ordine</button></div>
   </div>
 </div>
 
@@ -1182,7 +1183,7 @@
     if (!daPop) { try { if (history.state && history.state.b2c) history.back(); } catch (e) {} }
   }
   window.addEventListener('popstate', () => { if (APERTO) chiudiProdotto(true); else if ($('v-ord').classList.contains('show')) chiudiCarrello(true); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('v-ig').classList.contains('show')) { chiudiInstagram(); return; } if ($('v-ord').classList.contains('show')) chiudiCarrello(); else chiudiProdotto(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('v-ig').classList.contains('show')) { chiudiInstagram(); return; } const vt = document.querySelector('#v-scegli-tg.show, #v-scegli-neg.show'); if (vt) { vt.classList.remove('show'); return; } if ($('v-ord').classList.contains('show')) chiudiCarrello(); else chiudiProdotto(); } });
 
   function cellaHtml(v, et) {
     if (!v) return '<div class="cella vuota">—</div>';
@@ -1218,13 +1219,12 @@
       ${s && g.fino ? `<div class="fino">Offerta fino al ${dataIt(g.fino)}</div>` : ''}
       ${s && g.min30 > 0 ? `<div class="omnibus">Prezzo più basso degli ultimi 30 giorni: ${eur(g.min30)}</div>` : ''}
       ${inNeg(g) ? `<div class="neg-bdg" style="font-size:13px;padding:4px 10px">🏪 Disponibile da ${esc(NEG)}</div>` : ''}
-      <button class="btn-wa" data-a="wa-ordina">💬 Ordina subito su WhatsApp<small>${esc(sceltaTaglie(g) ? 'Taglia scelta: ' + sceltaTaglie(g) : 'Ti rispondiamo noi su taglie e disponibilità')}</small></button>
       <button class="btn-share sec" data-a="condividi">📲 Condividi su WhatsApp <small>con un amico</small></button>
       <button class="btn-share btn-ig" data-a="instagram">📸 Condividi su Instagram <small>storia o post</small></button>
       ${g.notaPulita ? `<div class="nota-box">${esc(g.notaPulita)}</div>` : ''}
       ${g.descrPulita ? `<p class="descr">${esc(g.descrPulita)}</p>` : ''}
       ${g.tags.length ? `<div class="tags" id="htags">${g.tags.slice(0, 10).map(t => `<button class="htag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
-      <div class="taglie"><h4>Tocca la tua taglia per metterla nell'ordine</h4>${taglieHtml(g)}</div>
+      <div class="taglie"><h4>Vuoi più capi? Tocca la taglia per metterla nel tuo ordine</h4>${taglieHtml(g)}</div>
       ${g.abb.map(h => `<div class="abb-box"><div class="abb-t">🧩 Si abbina con</div>
         <div class="abb-h"><img src="${esc(h.imgs[0] || '')}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(h.nome)}</b><br><small>${prezzoHtml(h)}</small></div>
         <button class="abb-apri" data-abb="${esc(h.key)}">Vedi</button></div>
@@ -1267,6 +1267,10 @@
   }
   function aggiornaPulsantiProdotto() {
     const n = totaleArticoli();
+    const g = GRUPPI.find(x => x.key === APERTO), sel = g ? sceltaTaglie(g) : '';
+    if (g) $('prod-tieni').innerHTML = g.esaurito
+      ? '💬 Chiedi se torna<small>Ti rispondiamo su WhatsApp</small>'
+      : '🛍️ Lo voglio, tenetemelo da parte<small>' + esc(sel ? 'Taglia: ' + sel + ' · apre WhatsApp' : 'Scrivi al negozio su WhatsApp: ora non paghi niente') + '</small>';
     $('prod-vai').textContent = n ? '🛒 Il mio ordine (' + n + ')' : '🛒 Il mio ordine';
   }
   $('prod-corpo').addEventListener('click', e => {
@@ -1278,13 +1282,12 @@
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, g = GRUPPI.find(x => x.key === APERTO);
     if (a === 'condividi') { condividiProdotto(g.key); return; }
-    if (a === 'wa-ordina') { ordinaWhatsApp(g); return; }
     if (a === 'instagram') { apriInstagram(g.key); return; }
     if (a === 'gp' || a === 'gn') { const n = g.imgs.length; GPOS[g.key] = ((GPOS[g.key] || 0) + (a === 'gn' ? 1 : -1) + n) % n; disegnaProdotto(); return; }
     if (b.disabled) return;
     cambia(b.dataset.id, a === 'piu' ? 1 : -1);
   });
-  // ===== ORDINE DIRETTO SU WHATSAPP (un tocco dalla scheda prodotto) =====
+  // ===== TENETEMELO DA PARTE: taglia e WhatsApp del negozio, senza carrello =====
   // Taglie di questo prodotto già scelte nel carrello, es. "M / Blu x1, L x2"
   function sceltaTaglie(g) {
     return Object.keys(CART).filter(id => VAR[id] && VAR[id].g.key === g.key).map(id => {
@@ -1292,13 +1295,37 @@
       return et + (CART[id] > 1 ? ' x' + CART[id] : '');
     }).join(', ');
   }
-  function ordinaWhatsApp(g) {
+  function tenetemelo(g) {
     if (!g) return;
+    const sel = sceltaTaglie(g), disp = g.varianti.filter(v => v.disponibile);
+    if (sel || g.esaurito) { scriviTieni(g, sel); return; }                       // taglia già toccata nella scheda
+    const nome = v => [v.misura, v.colore].filter(Boolean).join(' / ');
+    if (disp.length === 1) { scriviTieni(g, nome(disp[0]) || 'Unica'); return; }
+    disp.sort((a, b) => String(a.colore || '').localeCompare(String(b.colore || ''), 'it') || confrontaTaglie(a.misura || '', b.misura || ''));
+    let v = $('v-scegli-tg');
+    if (!v) {
+      v = document.createElement('div'); v.id = 'v-scegli-tg'; v.className = 'velo'; v.style.zIndex = 60;
+      v.addEventListener('click', e => { if (e.target === v || e.target.closest('.x')) v.classList.remove('show'); });
+      document.body.appendChild(v);
+    }
+    v.innerHTML = `<div class="foglio"><button class="x" aria-label="Chiudi">×</button><div class="scorri">
+      <h2 style="margin:0 40px 4px 0">Che taglia ti serve?</h2>
+      <p style="margin:0;color:var(--mute);font-size:14px">Toccala: si apre WhatsApp con il messaggio già scritto, tu premi solo Invia.</p>
+      <div class="sn-lista">${disp.map((x, i) => `<button data-tg="${i}"><span>${esc(nome(x) || 'Unica')}</span>${x.prevendita ? '<small>prevendita</small>' : x.ultimi ? '<small>ultimi pezzi</small>' : ''}</button>`).join('')}
+      <button data-tg="">🤔 Non lo so, aiutatemi voi</button></div></div></div>`;
+    v.querySelectorAll('[data-tg]').forEach(b => b.addEventListener('click', () => {
+      const x = b.dataset.tg === '' ? null : disp[+b.dataset.tg];
+      v.classList.remove('show');
+      if (x && x.misura) impara(g, 3, x.misura);
+      scriviTieni(g, x ? (nome(x) || 'Unica') + (x.prevendita ? ' (prevendita)' : '') : '');
+    }));
+    v.classList.add('show');
+  }
+  function scriviTieni(g, sel) {
     const s = scontoAttivo(g), T = testiProdotto(g), titolo = T.titolo || taglia(T.descr, 70) || g.nome;
-    const sel = sceltaTaglie(g);
-    const testo = `Ciao! 👋 Vorrei questo articolo:\n*${titolo}*\nCod. ${g.key} · ${eur(prezzoFinale(g))}` +
-      (s ? ` (-${Number.isInteger(s) ? s : s.toFixed(1)}%)` : '') + '\n' +
-      (sel ? `Taglia: ${sel}\n` : `Che taglie e colori avete disponibili?\n`) +
+    const testo = (g.esaurito ? 'Ciao! 👋 Questo articolo è esaurito nel catalogo: vi è rimasto o torna?' : 'Ciao! 👋 Lo voglio, me lo tenete da parte?') +
+      `\n*${titolo}*\nCod. ${g.key} · ${eur(prezzoFinale(g))}` + (s ? ` (-${Number.isInteger(s) ? s : s.toFixed(1)}%)` : '') + '\n' +
+      (sel ? `Taglia: ${sel}\n` : g.esaurito ? '' : 'Taglia: mi aiutate voi a sceglierla?\n') +
       (NEG ? `Negozio: ${NEG}\n` : '') +
       `\n${linkProdotto(g, 'wa-ordina')}`;
     const negozi = (CONFIG.negozi || []).filter(x => x.wa);
@@ -1324,8 +1351,8 @@
       document.body.appendChild(v);
     }
     v.innerHTML = `<div class="foglio"><button class="x" aria-label="Chiudi">×</button><div class="scorri">
-      <h2 style="margin:0 40px 4px 0">💬 A quale negozio vuoi scrivere?</h2>
-      <p style="margin:0;color:var(--mute);font-size:13px">Ti risponde direttamente il punto vendita su WhatsApp.</p>
+      <h2 style="margin:0 40px 4px 0">🏪 In quale negozio passi?</h2>
+      <p style="margin:0;color:var(--mute);font-size:14px">Te lo tiene da parte e ti risponde su WhatsApp.</p>
       <div class="sn-lista">${lista.map(n => `<button data-sn="${esc(n.nome)}"><span>🏪 ${esc(n.nome)}</span>${n.qui ? '<small>disponibile qui</small>' : ''}</button>`).join('')}</div></div></div>`;
     v.querySelectorAll('[data-sn]').forEach(b => b.addEventListener('click', () => { v.classList.remove('show'); fatto(b.dataset.sn); }));
     v.classList.add('show');
@@ -1585,7 +1612,7 @@
     if (q) CART[id] = q; else delete CART[id];
     if (delta > 0 && prima === 0) { traccia('carrello', x.g.nome); traccia('tagc', x.g.tags.join(' ')); if (x.p.misura) traccia('misura', String(x.p.misura).trim()); impara(x.g, 3, x.p.misura); }
     salvaCarrello(); aggiornaBarra(); aggiornaBadgeCard();
-    if (delta > 0 && prima === 0 && !$('v-ord').classList.contains('show')) avviso('✅ Aggiunto! Ora tocca «Ordina subito su WhatsApp» o «Il mio ordine»', 3500);
+    if (delta > 0 && prima === 0 && !$('v-ord').classList.contains('show')) avviso('✅ Aggiunto! Ora tocca «Tenetemelo da parte» o «Il mio ordine»', 3500);
     if (APERTO) disegnaProdotto();
     if ($('v-ord').classList.contains('show')) disegnaCarrello();
   }
