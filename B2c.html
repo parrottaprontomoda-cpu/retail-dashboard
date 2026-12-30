@@ -220,6 +220,8 @@
   .card .condividi { position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; border: none; background: #25D366; color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
   .btn-share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 12px 0 4px; border: none; border-radius: 12px; padding: 12px; background: #25D366; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; }
   .btn-share small { font-weight: 600; opacity: .9; }
+  .btn-share.sec.btn-piace { color: #c2185b; border-color: #f48fb1; }
+  .btn-share.sec.btn-piace[aria-pressed="true"] { background: #fce4ec; }
   .btn-share.sec { background: #fff; color: #128C7E; border: 2px solid #25D366; padding: 10px; font-size: 14px; }
   /* ordine diretto su WhatsApp dalla scheda prodotto */
   .btn-wa { flex: 1 1 100%; display: flex; flex-direction: column; align-items: center; border: none; border-radius: 14px; padding: 12px; background: #128C4B; color: #fff; font: inherit; font-weight: 900; font-size: 17px; line-height: 1.25; cursor: pointer; }
@@ -393,7 +395,7 @@
 </div></div>
 <div id="griglia"></div>
 
-<footer>Prezzi IVA inclusa · La disponibilità viene confermata da noi su WhatsApp prima del pagamento.</footer>
+<footer>Prezzi IVA inclusa · La disponibilità viene confermata da noi su WhatsApp prima del pagamento.<div id="ricon" hidden style="margin-top:10px">Hai aperto il catalogo da un nostro messaggio: il negozio può vedere cosa guardi, per consigliarti meglio. <button class="link-pay" onclick="nonRiconoscermi()">Preferisco restare anonimo</button></div></footer>
 
 <div id="barra-carrello"><button onclick="apriCarrello()"><span id="bc-n">0 articoli</span><span id="bc-t">€ 0,00 · Vedi ordine ›</span></button></div>
 
@@ -586,6 +588,30 @@
       const q = new URLSearchParams({ action: 'b2cview', e: evento, n: dettaglio || '', v: VID, m: FONTE, _: Date.now() });
       fetch(API_URL + '?' + q, { mode: 'no-cors', keepalive: true }).catch(() => {});
     } catch (e) {}
+  }
+
+  // ===== LINK PERSONALE (?k=codice, nei messaggi dei negozi ai clienti con la card) =====
+  // Il codice non dice chi e' il cliente: lo sa solo la cassa, e solo se il cliente ha dato il consenso alle promozioni.
+  // Si manda una volta (evento "cliente") e si toglie dall'indirizzo, cosi' chi copia l'indirizzo non passa il codice ad altri.
+  const K_PARAM = /^[a-z0-9]{8}$/.test(params.get('k') || '') ? params.get('k') : '';
+  if (params.has('k')) { try { const u = new URL(location.href); u.searchParams.delete('k'); history.replaceState(history.state, '', u); } catch (e) {} }
+  if (K_PARAM && !ADMIN && lsGet('b2c_nok') !== '1') { traccia('cliente', K_PARAM); lsSet('b2c_cli', '1'); }
+  function disegnaRiconosciuto() {
+    const b = $('ricon'); if (!b) return;
+    b.hidden = ADMIN || lsGet('b2c_cli') !== '1' || lsGet('b2c_nok') === '1';
+  }
+  function nonRiconoscermi() {
+    traccia('cliente', '-'); lsSet('b2c_nok', '1');
+    disegnaRiconosciuto(); avviso('Fatto: da questo telefono guardi il catalogo in modo anonimo');
+  }
+
+  // ===== MI PIACE =====
+  const PIACE_KEY = 'b2c_piace';
+  let PIACE = {}; try { PIACE = JSON.parse(lsGet(PIACE_KEY) || '{}') || {}; } catch (e) {}
+  function cambiaPiace(g) {
+    if (PIACE[g.key]) delete PIACE[g.key]; else { PIACE[g.key] = 1; impara(g, 2); }
+    lsSet(PIACE_KEY, JSON.stringify(PIACE));
+    traccia(PIACE[g.key] ? 'mi-piace' : 'non-piace', g.nome);
   }
 
   // ===== CARICAMENTO =====
@@ -1037,7 +1063,7 @@
     CHI = { per: B.per, generi: B.generi, misure: B.misure, stili: B.stili, wa: !!B.wa, data: Date.now() };
     lsSet(CHI_KEY, JSON.stringify(CHI));
     $('v-chi').classList.remove('show');
-    // nelle statistiche arriva solo il riassunto anonimo, legato al codice visitatore
+    // nelle statistiche arriva solo il riassunto, legato al codice visitatore (con il link personale: al cliente)
     traccia('profilo', [CHI.per, CHI.generi.join('+'), CHI.misure.join('+'), CHI.stili.join('+')].join(' | ').slice(0, 180));
     if (CHI.wa) {
       const testo = '🔔 Ciao! Vorrei ricevere su WhatsApp le novità e le offerte' + (NEG ? ' di ' + NEG : '') + '.\n' +
@@ -1219,6 +1245,7 @@
       ${s && g.fino ? `<div class="fino">Offerta fino al ${dataIt(g.fino)}</div>` : ''}
       ${s && g.min30 > 0 ? `<div class="omnibus">Prezzo più basso degli ultimi 30 giorni: ${eur(g.min30)}</div>` : ''}
       ${inNeg(g) ? `<div class="neg-bdg" style="font-size:13px;padding:4px 10px">🏪 Disponibile da ${esc(NEG)}</div>` : ''}
+      <button class="btn-share sec btn-piace" data-a="piace" aria-pressed="${PIACE[g.key] ? 'true' : 'false'}">${PIACE[g.key] ? '❤️ Ti piace' : '🤍 Mi piace'}</button>
       <button class="btn-share sec" data-a="condividi">📲 Condividi su WhatsApp <small>con un amico</small></button>
       <button class="btn-share btn-ig" data-a="instagram">📸 Condividi su Instagram <small>storia o post</small></button>
       ${g.notaPulita ? `<div class="nota-box">${esc(g.notaPulita)}</div>` : ''}
@@ -1281,6 +1308,7 @@
     if (ht) { const g0 = GRUPPI.find(x => x.key === APERTO); if (g0) piu(PROF.t, ht.dataset.tag, 2), salvaProfilo(); chiudiProdotto(); filtroTag(ht.dataset.tag); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, g = GRUPPI.find(x => x.key === APERTO);
+    if (a === 'piace') { cambiaPiace(g); disegnaProdotto(); return; }
     if (a === 'condividi') { condividiProdotto(g.key); return; }
     if (a === 'instagram') { apriInstagram(g.key); return; }
     if (a === 'gp' || a === 'gn') { const n = g.imgs.length; GPOS[g.key] = ((GPOS[g.key] || 0) + (a === 'gn' ? 1 : -1) + n) % n; disegnaProdotto(); return; }
@@ -2407,6 +2435,7 @@
   // ===== AVVIO =====
   try { CART = JSON.parse(lsGet(CARRELLO_KEY) || '{}') || {}; } catch (e) { CART = {}; }
   traccia('visita', '');
+  disegnaRiconosciuto();
   leggiCountdown();
   carica();
   // all'avvio compare il benvenuto con i punti vendita (in applica, appena si conoscono i negozi); i modi di pagamento restano su "💳 Come pagare"
