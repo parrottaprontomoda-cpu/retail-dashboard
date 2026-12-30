@@ -880,7 +880,16 @@ Struttura la tua risposta esplicitamente in questi 4 punti:
     // ---------------------------------------------------------------
     // AGGIORNAMENTO VELOCE: elabora solo le righe aggiunte in coda
     // ---------------------------------------------------------------
+    // Un aggiornamento alla volta: se ne partono due insieme (automatico + pulsante) le stesse righe
+    // verrebbero aggiunte due volte e gli incassi risulterebbero raddoppiati.
+    let quickBusy = false;
     async function quickRefresh() {
+        if (quickBusy) return;
+        quickBusy = true;
+        try { await quickRefreshRun(); } finally { quickBusy = false; }
+    }
+
+    async function quickRefreshRun() {
         const cached = await loadCache();
         const vUrl = document.getElementById('urlVenditeInput').value.trim();
         const cUrl = document.getElementById('urlClientiInput').value.trim();
@@ -910,6 +919,16 @@ Struttura la tua risposta esplicitamente in questi 4 punti:
 
             const oldCsv = cached.salesCsv.replace(/\s+$/, '');
             const newCsv = salesCsv.replace(/\s+$/, '');
+
+            // La memoria locale è condivisa tra le schede aperte: se non corrisponde alle righe di QUESTA
+            // pagina (altra scheda aggiornata nel frattempo) si rielabora tutto il foglio appena scaricato.
+            if (Papa.parse(oldCsv, { header: false, skipEmptyLines: true }).data.length - 1 !== rawData.length) {
+                await saveCache(salesCsv, clientsCsv || cached.clientsCsv);
+                processCsvData(salesCsv, clientsCsv || cached.clientsCsv, document.getElementById('btnRefresh'), false);
+                updateCacheStatus(Date.now(), false);
+                if (!clientsCsv && !cached.clientsCsv) warnClients();
+                return;
+            }
 
             // Nessuna novità
             if (newCsv === oldCsv) {
