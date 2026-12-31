@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Vetrina parlante</title>
+<!--
+  VETRINA PARLANTE: tablet in negozio che si accorge di chi si avvicina, mostra un'offerta e la dice a voce.
+  Uso: vetrina.html?negozio=caramello  (peploshoplocri, parrottapointlocri, parrottapointchiaravalle)
+  - Le immagini della telecamera restano nel tablet: non vengono salvate, inviate né usate per riconoscere le persone.
+  - Le offerte arrivano dal catalogo B2C (stesso script di B2c.html); le frasi del negozio si cambiano da ⚙️.
+-->
+<style>
+  :root{--fondo:#fbf5ec;--ink:#3a2418;--caramello:#a8551c;--chiaro:#f1dfc8;--rosso:#b3261e}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{background:var(--fondo);color:var(--ink);font-family:Georgia,'Times New Roman',serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  button,input,textarea,select{font:inherit;color:inherit}
+  [hidden]{display:none!important}
+  #scena{height:100%;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 24px 12px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:20px}
+  header b{font-size:26px;color:var(--caramello)}
+  header button{background:none;border:0;font-size:24px;min-width:48px;min-height:48px;opacity:.55}
+  #carta{flex:1;min-height:0;display:flex;gap:32px;align-items:center;justify-content:center;padding:12px 0}
+  #foto{flex:1 1 46%;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
+  #foto img{max-width:100%;max-height:100%;border-radius:20px;object-fit:contain;background:#fff}
+  #testo{flex:1 1 54%;min-width:0;max-width:760px}
+  #carta.sola #foto{display:none}
+  #carta.sola #testo{text-align:center}
+  #saluto{font-size:clamp(20px,3vw,32px);color:var(--caramello);margin-bottom:12px}
+  #titolo{font-size:clamp(30px,5.2vw,64px);line-height:1.1;text-wrap:balance}
+  #marca{font-size:clamp(17px,2.2vw,24px);margin-top:10px;opacity:.8}
+  #prezzi{margin-top:18px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+  #carta.sola #prezzi{justify-content:center}
+  #ora{font-size:clamp(40px,7vw,84px);font-weight:700;color:var(--rosso);white-space:nowrap}
+  #prima{font-size:clamp(20px,2.8vw,32px);text-decoration:line-through;opacity:.65}
+  #sc{font-size:clamp(18px,2.4vw,28px);background:var(--rosso);color:#fff;border-radius:10px;padding:4px 12px}
+  #nota{margin-top:10px;font-size:16px;opacity:.75}
+  #azioni{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
+  #carta.sola #azioni{justify-content:center}
+  .bt{border:2px solid var(--caramello);background:transparent;border-radius:14px;min-height:56px;padding:10px 22px;font-size:20px}
+  .bt.pieno{background:var(--caramello);color:#fff}
+  footer{font-size:14px;opacity:.75;text-align:center}
+  .velo{position:fixed;inset:0;background:var(--fondo);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;z-index:5}
+  .box{max-width:620px;width:100%;margin:auto}
+  .box h1{font-size:34px;color:var(--caramello);margin-bottom:10px}
+  .box p{font-size:18px;line-height:1.45;margin-bottom:14px}
+  .box label{display:block;font-size:17px;margin:14px 0 4px}
+  .box textarea{width:100%;height:170px;font:16px/1.4 system-ui,sans-serif;padding:10px;border:1px solid var(--caramello);border-radius:10px;background:#fff;user-select:text;-webkit-user-select:text}
+  .box input[type=range]{width:100%;height:36px}
+  .riga{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+  #video{width:220px;max-width:100%;border-radius:10px;background:#000;transform:scaleX(-1)}
+  #diag{font:15px/1.5 system-ui,sans-serif;margin-top:8px}
+  /* il video deve restare "visibile" al browser anche quando le impostazioni sono chiuse */
+  #deposito{position:fixed;width:2px;height:2px;right:0;bottom:0;overflow:hidden;opacity:.01;pointer-events:none}
+  @media (orientation:portrait){#carta{flex-direction:column;gap:14px}#foto{flex:1 1 50%;width:100%;min-height:0}#testo{flex:0 0 auto;text-align:center}#prezzi,#azioni{justify-content:center}}
+</style>
+</head>
+<body>
+<div id="scena">
+  <header><b id="insegna"></b><span><button id="b-voce" aria-label="Voce">🔊</button><button id="b-imp" aria-label="Impostazioni">⚙️</button></span></header>
+  <main id="carta">
+    <div id="foto"><img id="img" alt=""></div>
+    <div id="testo">
+      <div id="saluto"></div><h1 id="titolo"></h1><div id="marca"></div>
+      <div id="prezzi"><span id="ora"></span><span id="prima"></span><span id="sc"></span></div>
+      <div id="nota"></div>
+      <div id="azioni"><button class="bt pieno" id="b-int">Mi interessa</button><button class="bt" id="b-altra">Un'altra proposta</button></div>
+    </div>
+  </main>
+  <footer>📷 La telecamera serve solo ad accorgersi che c'è qualcuno: nessuna immagine viene registrata o inviata.</footer>
+</div>
+
+<div class="velo" id="v-inizio"><div class="box">
+  <h1>Vetrina parlante</h1>
+  <p>Appoggia il tablet accanto alla cassa, con lo schermo e la telecamera verso i clienti e il volume alto.</p>
+  <p>Premi Avvia e poi <b>Consenti</b> quando il tablet chiede la telecamera.</p>
+  <p id="avv"></p>
+  <button class="bt pieno" id="b-avvia">Avvia</button>
+</div></div>
+
+<div class="velo" id="v-imp" hidden><div class="box">
+  <h1>Impostazioni</h1>
+  <div id="posto-video"></div>
+  <div id="diag"></div>
+  <label for="i-dist">Distanza: <span id="t-dist"></span></label><input type="range" id="i-dist" min="1" max="5" step="1">
+  <label for="i-pausa">Pausa minima tra una frase e l'altra: <span id="t-pausa"></span></label><input type="range" id="i-pausa" min="10" max="180" step="5">
+  <label for="i-frasi">Frasi del negozio, una per riga (testo sullo schermo | frase detta a voce)</label>
+  <textarea id="i-frasi"></textarea>
+  <div class="riga"><button class="bt pieno" id="b-salva">Salva e chiudi</button><button class="bt" id="b-prova">Prova la voce</button><button class="bt" id="b-orig">Frasi iniziali</button></div>
+</div></div>
+<div id="deposito"><video id="video" muted playsinline autoplay></video></div>
+
+<script type="module">
+const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
+const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+const NEG = slug(q.get('negozio')) || 'caramello';
+const NOMI = { caramello: 'Caramello', peploshoplocri: 'Peplo', parrottapointlocri: 'Parrotta Point', parrottapointchiaravalle: 'Parrotta Point' };
+const NOME = NOMI[NEG] || 'Il nostro negozio';
+const FRASI_INIZIALI = {
+  caramello: [
+    'Battesimo o comunione in arrivo? | Hai un battesimo o una comunione in arrivo? Chiedi in cassa di vedere la nostra collezione cerimonia.',
+    'Bomboniere per la tua cerimonia | Lo sapevi? Prepariamo anche le bomboniere per la tua cerimonia. Chiedi in cassa.'
+  ].join('\n')
+};
+const COMUNI = 'Ogni 30 € di spesa, un buono da 5 € | Ogni trenta euro di spesa ricevi un buono da cinque euro, da usare con la nostra card. Chiedi in cassa come averla.';
+const INIZIALI = [FRASI_INIZIALI[NEG], COMUNI].filter(Boolean).join('\n');
+
+const K = 'vetrina_' + NEG;
+let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
+const salva = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
+
+// ===== PROPOSTE =====
+let PRODOTTI = [], coda = [], attuale = null, turno = 0;
+const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const eur = n => '€ ' + n.toFixed(2).replace('.', ',');
+const euroVoce = n => { const c = Math.round(n * 100), e = Math.floor(c / 100), r = c % 100; return e + ' euro' + (r ? ' e ' + r : ''); };
+const frase = s => { s = String(s || '').toLowerCase().trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+const pulita = s => frase(String(s || '').replace(/\bB\.?NA\b\.?/gi, 'bimba').replace(/\bB\.?NO\b\.?/gi, 'bimbo').replace(/\bART\.?\s*\S+/gi, '').replace(/\b\dSO\d+\w*/gi, '').replace(/\s+/g, ' '));
+const marcaPulita = s => String(s || '').replace(/\s+(AI|PE)\d*$/i, '').trim();
+const foto = u => { const m = /^https:\/\/lh3\.googleusercontent\.com\/([^?#]+?)(=[\w-]+)?$/.exec(u || ''); return m ? 'https://lh3.googleusercontent.com/' + m[1] + '=w900' : u; };
+function leggiFrasi() {
+  return S.frasi.split('\n').map(r => r.trim()).filter(Boolean).map(r => { const [a, b] = r.split('|'); return { titolo: a.trim(), voce: (b || a).trim() }; });
+}
+function leggiProdotti(d) {
+  const m = new Map();
+  (d.products || []).forEach(p => {
+    // solo quello che il catalogo segna "Disponibile qui" per questo negozio
+    if (p.disponibile === false || p.prevendita || !(p.negoziAuto || []).concat(p.negoziMan || []).some(n => slug(n).includes(NEG))) return;
+    const s = Number(p.sconto) || 0, prezzo = Number(p.prezzo) || 0;
+    if (!(s > 0 && s < 100) || !prezzo || (p.scontoFino && oggi() > p.scontoFino)) return;
+    const im = [].concat(p.immagini || [], p.immagine || []).find(u => u && !/youtu/.test(u));
+    if (!im || !p.descrizione) return;
+    const k = String(p.codiceProdotto || p.id);
+    if (m.has(k)) return;
+    const ora = Math.round(prezzo * (100 - s)) / 100;
+    m.set(k, { titolo: pulita(p.descrizione), marca: [marcaPulita(p.catalogo), p.nome].filter(Boolean).join(' · '), prima: prezzo, ora, sconto: Math.floor(s), min30: Number(p.prezzoMin30) || 0, img: foto(im), codice: k,
+      voce: 'Guarda questa offerta: ' + pulita(p.descrizione).toLowerCase() + (p.catalogo ? ' ' + frase(marcaPulita(p.catalogo)) : '') + ', scontato del ' + Math.floor(s) + ' per cento, a ' + euroVoce(ora) + '. Chiedi in cassa la tua taglia.' });
+  });
+  return [...m.values()];
+}
+async function caricaProdotti() {
+  try { const r = await fetch(API_URL + '?action=b2c'); const d = await r.json(); if (d.ok) { PRODOTTI = leggiProdotti(d); try { localStorage.setItem(K + '_p', JSON.stringify({ g: oggi(), l: PRODOTTI })); } catch (e) {} coda = []; if (!attuale) mostra(prossima(), false); } } catch (e) {}
+}
+try { const c = JSON.parse(localStorage.getItem(K + '_p') || 'null'); if (c && c.g === oggi()) PRODOTTI = c.l; } catch (e) {}
+function mescola(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function prossima() {
+  if (!coda.length) {   // alterna due prodotti e una frase del negozio
+    const p = mescola(PRODOTTI), f = mescola(leggiFrasi());
+    if (!p.length) coda = f;
+    else if (!f.length) coda = p;
+    else p.forEach((x, i) => { coda.push(x); if (i % 2 === 1 || p.length === 1) coda.push(f[(i >> 1) % f.length]); });
+    if (p.length && f.length > p.length) coda.push(...f.slice(Math.max(1, p.length >> 1)));
+  }
+  return coda.shift() || { titolo: 'Benvenuto da ' + NOME, voce: 'Benvenuto da ' + NOME + '.' };
+}
+function saluto() { const h = new Date().getHours(); return h < 13 ? 'Buongiorno' : h < 17 ? 'Buon pomeriggio' : 'Buonasera'; }
+function mostra(o, vicino) {
+  attuale = o; turno++;
+  $('carta').classList.toggle('sola', !o.img);
+  if (o.img) { $('img').src = o.img; $('img').onerror = () => $('carta').classList.add('sola'); }
+  $('saluto').textContent = vicino ? saluto() + '!' : '';
+  $('titolo').textContent = o.titolo; $('marca').textContent = o.marca || '';
+  $('prezzi').hidden = !o.ora;
+  if (o.ora) { $('ora').textContent = eur(o.ora); $('prima').textContent = eur(o.prima); $('sc').textContent = '-' + o.sconto + '%'; }
+  $('nota').textContent = o.min30 ? 'Prezzo più basso degli ultimi 30 giorni: ' + eur(o.min30) : '';
+  $('b-int').textContent = 'Mi interessa';
+}
+
+// ===== VOCE =====
+let VOCE = null;
+const scegliVoce = () => { if (!window.speechSynthesis) return; const v = speechSynthesis.getVoices().filter(x => /^it/i.test(x.lang)); VOCE = v.find(x => /google|natural|premium|enhanced/i.test(x.name)) || v[0] || null; };
+scegliVoce(); if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', scegliVoce);
+let parlaAdesso = false, sicurezza = 0;
+function parla(t) {
+  if (!S.voce || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; if (VOCE) u.voice = VOCE; u.rate = .97;
+  parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => parlaAdesso = false, 20000);
+  u.onend = u.onerror = () => { parlaAdesso = false; };
+  speechSynthesis.speak(u);
+}
+
+// ===== PRESENZA =====
+const video = $('video');
+let rilevatore = null, modo = 'attesa', vistoDa = 0, ultimoVisto = 0, ultimaFrase = 0, servita = false, forza = 0, avvicinamenti = 0, interessi = 0;
+const SOGLIE = [.22, .15, .105, .075, .05];               // larghezza minima del volto rispetto all'inquadratura
+const NOMI_DIST = ['mezzo metro', 'poco meno di un metro', 'circa un metro', 'circa un metro e mezzo', 'circa due metri'];
+const conTempo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tempo scaduto')), ms))]);
+async function preparaRilevatore() {
+  try {
+    await conTempo(new Promise((ok, no) => { const x = document.createElement('script'); x.src = TV + 'face_detection.js'; x.crossOrigin = 'anonymous'; x.onload = ok; x.onerror = () => no(new Error('rete')); document.head.append(x); }), 30000);
+    const d = new window.FaceDetection({ locateFile: f => TV + f });
+    d.setOptions({ model: 'short', minDetectionConfidence: .55 });
+    d.onResults(r => { forza = (r.detections || []).reduce((m, x) => Math.max(m, x.boundingBox.width), 0); });
+    await conTempo(d.initialize(), 60000);
+    await conTempo(d.send({ image: video }), 60000);
+    rilevatore = d;
+    modo = 'persone';
+  } catch (e) { console.warn('rilevatore', e); rilevatore = null; modo = 'movimento'; }
+}
+const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+const cx = cv.getContext('2d', { willReadFrequently: true }); let prec = null;
+function movimento() {
+  cx.drawImage(video, 0, 0, 64, 48); const d = cx.getImageData(0, 0, 64, 48).data, g = new Uint8Array(3072); let n = 0;
+  for (let i = 0; i < 3072; i++) { g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; if (prec && Math.abs(g[i] - prec[i]) > 28) n++; }
+  prec = g; return n / 3072;
+}
+async function cePersona() {
+  if (rilevatore) {
+    try {
+      await conTempo(rilevatore.send({ image: video }), 15000);
+      return forza >= SOGLIE[S.dist - 1];
+    } catch (e) { rilevatore = null; modo = 'movimento'; }
+  }
+  if (modo !== 'movimento') return false;
+  forza = movimento(); return forza > [.30, .22, .14, .09, .05][S.dist - 1];
+}
+const ASSENZA = 5000, FERMO = 900;
+async function giro() {
+  if (video.readyState >= 2 && !document.hidden) {
+    const c = await cePersona(), t = Date.now();
+    if (c) {
+      if (t - ultimoVisto > ASSENZA) { vistoDa = t; servita = false; }   // è una nuova persona (o è tornata)
+      ultimoVisto = t;
+      if (servita && t - ultimaFrase > Math.max(90, S.pausa) * 1000) servita = false;   // chi resta in cassa sente una seconda proposta
+      if (!servita && $('v-imp').hidden && !parlaAdesso && (t - vistoDa >= FERMO || modo === 'movimento') && t - ultimaFrase > S.pausa * 1000) {
+        servita = true; ultimaFrase = t; avvicinamenti++;
+        const o = prossima(); mostra(o, true); parla(saluto() + '! ' + o.voce); ultimoCambio = t;
+      }
+    }
+    if (!$('v-imp').hidden) $('diag').textContent = (modo === 'persone' ? 'Riconosce la presenza di un volto' : modo === 'movimento' ? 'Usa il movimento (rilevatore di volti non disponibile)' : 'Sto preparando la telecamera…') + ' · ' + (c ? '✅ vedo qualcuno' : 'nessuno a questa distanza') + ' · segnale ' + Math.round(forza * 100) + ' · proposte dette ' + avvicinamenti + ' · mi interessa ' + interessi + ' · offerte del catalogo ' + PRODOTTI.length + (VOCE || !window.speechSynthesis ? '' : ' · voce italiana non trovata');
+  }
+  setTimeout(giro, 300);
+}
+let ultimoCambio = Date.now();
+setInterval(() => { if (Date.now() - ultimoCambio > 12000 && !parlaAdesso) { mostra(prossima(), false); ultimoCambio = Date.now(); } }, 1000);
+
+// ===== AVVIO =====
+let blocco = null;
+async function sveglio() { try { blocco = await navigator.wakeLock.request('screen'); } catch (e) {} }
+async function apriCamera() {
+  const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+  video.srcObject = s; await video.play();
+  s.getVideoTracks()[0].onended = () => setTimeout(() => apriCamera().catch(() => {}), 3000);
+}
+$('b-avvia').onclick = async () => {
+  $('b-avvia').disabled = true; $('avv').textContent = 'Un momento…';
+  if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(' '));   // sblocca la voce col tocco
+  try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch (e) {}
+  try { if (!navigator.mediaDevices) throw 0; await apriCamera(); }
+  catch (e) {
+    $('avv').textContent = e && e.name === 'NotAllowedError' ? 'La telecamera è bloccata. Tocca il lucchetto accanto all\'indirizzo, consenti la telecamera e riprova.' : 'Non riesco ad aprire la telecamera. Chiudi le altre app che la usano e apri questa pagina con Chrome, poi riprova.';
+    $('b-avvia').disabled = false; return;
+  }
+  sveglio(); setInterval(() => { if (blocco && blocco.released && !document.hidden) sveglio(); }, 30000); $('v-inizio').hidden = true;
+  parla('Vetrina pronta.'); giro(); preparaRilevatore();
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && video.srcObject) { sveglio(); video.play().catch(() => {}); } });
+
+// ===== PULSANTI =====
+const disegnaVoce = () => $('b-voce').textContent = S.voce ? '🔊' : '🔇';
+$('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.voce && window.speechSynthesis) { speechSynthesis.cancel(); parlaAdesso = false; } };
+$('b-altra').onclick = () => { const o = prossima(); mostra(o, false); parla(o.voce); ultimoCambio = ultimaFrase = Date.now(); };
+$('b-int').onclick = () => { interessi++; $('b-int').textContent = attuale.codice ? 'Chiedi in cassa: ' + attuale.codice : 'Chiedi in cassa'; parla('Ottima scelta. Chiedi in cassa, ti aiutiamo subito.'); ultimoCambio = Date.now() + 15000; };
+const etichette = () => { $('t-dist').textContent = NOMI_DIST[$('i-dist').value - 1]; $('t-pausa').textContent = $('i-pausa').value + ' secondi'; };
+$('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; etichette(); $('posto-video').append(video); video.play().catch(() => {}); $('v-imp').hidden = false; };
+$('i-dist').oninput = () => { S.dist = +$('i-dist').value; etichette(); }; $('i-pausa').oninput = etichette;
+$('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-pausa').value; S.frasi = $('i-frasi').value; salva(); coda = []; $('deposito').append(video); video.play().catch(() => {}); $('v-imp').hidden = true; };
+$('b-prova').onclick = () => parla(saluto() + '! ' + (leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce);
+$('b-orig').onclick = () => { $('i-frasi').value = INIZIALI; };
+
+$('insegna').textContent = NOME; document.title = 'Vetrina parlante · ' + NOME;
+disegnaVoce(); mostra(prossima(), false); caricaProdotti(); setInterval(caricaProdotti, 30 * 60000);
+if (q.get('prova')) window.__v = { stato: () => ({ modo, forza, avvicinamenti, prodotti: PRODOTTI.length, voci: PRODOTTI.map(x => x.voce), attuale }) };
+</script>
+</body>
+</html>
