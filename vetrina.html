@@ -93,6 +93,8 @@
   <label for="i-ritmo">Velocità della voce: <span id="t-ritmo"></span></label><input type="range" id="i-ritmo" min="75" max="115" step="5">
   <label for="i-frasi">Frasi del negozio, una per riga (testo sullo schermo | frase detta a voce)</label>
   <textarea id="i-frasi"></textarea>
+  <label for="i-pron">Pronuncia, una per riga (parola = come si legge)</label>
+  <textarea id="i-pron" style="height:120px"></textarea>
   <div class="riga"><button class="bt pieno" id="b-salva">Salva e chiudi</button><button class="bt" id="b-prova">Prova la voce</button><button class="bt" id="b-orig">Frasi iniziali</button></div>
 </div></div>
 <div id="deposito"><video id="video" muted playsinline autoplay></video></div>
@@ -100,7 +102,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '7';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '8';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -118,8 +120,10 @@ const COMUNI = 'Ogni 30 € di spesa, un buono da 5 € | Ogni trenta euro di sp
 const CARD = 'Hai già la nostra card? | Hai già la nostra card? Se non ce l\'hai, registrati in cassa: è gratis, e puoi usare i buoni sconto in tutti i nostri negozi.';
 const INIZIALI = [FRASI_INIZIALI[NEG], COMUNI, CARD].filter(Boolean).join('\n');
 
+// come far leggere le parole straniere alla voce italiana (sullo schermo resta il nome vero); si cambia da ⚙️
+const PRONUNCE = ['Hinnominate = Innòmineit', "Levi's = Livàis", 'Trybeiond = Traibiònd', 'Trybeyond = Traibiònd', 'Lotto Kids = Lotto Chids', 'Hangar93 = Hangar novantatré', 'T-shirt = Ti shert'].join('\n');
 const K = 'vetrina_' + NEG;
-let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true, nomeVoce: '', ritmo: 95 };
+let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true, nomeVoce: '', ritmo: 95, pron: PRONUNCE };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
 // chi aveva già salvato le impostazioni riceve la frase della card una volta sola (poi può toglierla)
 if (!S.card) { if (!S.frasi.includes('Hai già la nostra card')) S.frasi = S.frasi.trim() + '\n' + CARD; S.card = 1; try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
@@ -214,11 +218,19 @@ function mostra(o, vicino) {
 let VOCE = null, VOCI = [];
 const scegliVoce = () => { if (!window.speechSynthesis) return; const v = speechSynthesis.getVoices().filter(x => /^it/i.test(x.lang)); VOCI = v; VOCE = v.find(x => x.voiceURI === S.nomeVoce) || v.find(x => /google|natural|premium|enhanced/i.test(x.name)) || v[0] || null; };
 scegliVoce(); if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', scegliVoce);
+function pronuncia(t) {
+  String(S.pron || '').split('\n').forEach(r => {
+    const k = r.indexOf('='); if (k < 1) return;
+    const a = r.slice(0, k).trim(), b = r.slice(k + 1).trim(); if (!a || !b) return;
+    t = t.replace(new RegExp('(^|[^a-zà-ù0-9])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]") + '(?![a-zà-ù0-9])', 'gi'), (_, p) => p + b);
+  });
+  return t;
+}
 let giroVoce = 0, parlaAdesso = false, sicurezza = 0;
 function parla(t) {
   if (!S.voce || !window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const mio = ++giroVoce, pezzi = t.match(/[^.!?]+[.!?]*/g).map(x => x.trim()).filter(Boolean);   // una frase alla volta: respiro naturale tra l'una e l'altra
+  const mio = ++giroVoce, pezzi = pronuncia(t).match(/[^.!?]+[.!?]*/g).map(x => x.trim()).filter(Boolean);   // una frase alla volta: respiro naturale tra l'una e l'altra
   parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => parlaAdesso = false, 25000);
   const avanti = k => {
     if (mio !== giroVoce) return;
@@ -314,14 +326,14 @@ $('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.v
 $('b-altra').onclick = () => { const o = prossima(); mostra(o, false); parla(o.voce); ultimoCambio = ultimaFrase = Date.now(); };
 $('b-int').onclick = () => { interessi++; $('b-int').textContent = attuale.codice ? 'Chiedi in cassa: ' + attuale.codice : 'Chiedi in cassa'; parla('Ottima scelta. Chiedi in cassa, ti aiutiamo subito.'); ultimoCambio = Date.now() + 15000; };
 const etichette = () => { $('t-dist').textContent = NOMI_DIST[$('i-dist').value - 1]; $('t-pausa').textContent = $('i-pausa').value + ' secondi'; $('t-ritmo').textContent = $('i-ritmo').value + '%'; };
-$('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; $('i-ritmo').value = S.ritmo; scegliVoce();
+$('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; $('i-pron').value = S.pron; $('i-ritmo').value = S.ritmo; scegliVoce();
   $('i-voce').replaceChildren(...(VOCI.length ? VOCI : [{ name: 'Nessuna voce italiana sul tablet', voiceURI: '' }]).map((v, k) => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = (VOCI.length ? (k + 1) + '. ' : '') + v.name + (v.localService === false ? ' (online)' : ''); o.selected = v === VOCE; return o; }));
   etichette(); $('posto-video').append(video); video.play().catch(() => {}); $('v-imp').hidden = false; };
 $('i-dist').oninput = () => { S.dist = +$('i-dist').value; etichette(); }; $('i-pausa').oninput = etichette;
-const provaVoce = () => parla(saluto() + '! ' + ((PRODOTTI[0] || leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce));
+const provaVoce = () => { S.pron = $('i-pron').value; parla(saluto() + '! ' + ((PRODOTTI[0] || leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce)); };
 $('i-voce').onchange = () => { S.nomeVoce = $('i-voce').value; salva(); scegliVoce(); provaVoce(); };
 $('i-ritmo').oninput = etichette; $('i-ritmo').onchange = () => { S.ritmo = +$('i-ritmo').value; salva(); provaVoce(); };
-$('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-pausa').value; S.frasi = $('i-frasi').value; salva(); coda = []; $('deposito').append(video); video.play().catch(() => {}); $('v-imp').hidden = true; };
+$('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-pausa').value; S.frasi = $('i-frasi').value; S.pron = $('i-pron').value; salva(); coda = []; $('deposito').append(video); video.play().catch(() => {}); $('v-imp').hidden = true; };
 $('b-prova').onclick = provaVoce;
 $('b-orig').onclick = () => { $('i-frasi').value = INIZIALI; };
 
