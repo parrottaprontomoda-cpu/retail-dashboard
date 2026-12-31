@@ -100,7 +100,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '6';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '7';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -329,7 +329,7 @@ $('ver').textContent = 'Versione ' + VERSIONE;
 // Chrome può tenere in memoria la pagina vecchia per qualche minuto: prima di partire controllo se ce n'è una nuova
 fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
   const m = /const VERSIONE = '(\d+)'/.exec(t);
-  if (m && +m[1] > +VERSIONE && q.get('v') !== m[1] && !video.srcObject) { q.set('v', m[1]); location.replace(location.pathname + '?' + q); }
+  if (m && +m[1] > +VERSIONE && (+q.get('g') || 0) < 3 && !video.srcObject) { q.set('v', m[1] + '-' + Date.now()); q.set('g', (+q.get('g') || 0) + 1); location.replace(location.pathname + '?' + q); }
 }).catch(() => {});
 $('insegna').textContent = NOME; document.title = 'Vetrina parlante · ' + NOME;
 disegnaVoce(); mostra(prossima(), false); caricaProdotti(); setInterval(caricaProdotti, 30 * 60000);
