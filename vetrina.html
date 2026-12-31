@@ -89,6 +89,8 @@
   <div id="diag"></div>
   <label for="i-dist">Distanza: <span id="t-dist"></span></label><input type="range" id="i-dist" min="1" max="5" step="1">
   <label for="i-pausa">Pausa minima tra una frase e l'altra: <span id="t-pausa"></span></label><input type="range" id="i-pausa" min="10" max="180" step="5">
+  <label for="i-voce">Voce</label><select id="i-voce" style="width:100%;min-height:44px;font-size:17px;border:1px solid var(--caramello);border-radius:10px;background:#fff;padding:6px"></select>
+  <label for="i-ritmo">Velocità della voce: <span id="t-ritmo"></span></label><input type="range" id="i-ritmo" min="75" max="115" step="5">
   <label for="i-frasi">Frasi del negozio, una per riga (testo sullo schermo | frase detta a voce)</label>
   <textarea id="i-frasi"></textarea>
   <div class="riga"><button class="bt pieno" id="b-salva">Salva e chiudi</button><button class="bt" id="b-prova">Prova la voce</button><button class="bt" id="b-orig">Frasi iniziali</button></div>
@@ -98,7 +100,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '4';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '5';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -116,7 +118,7 @@ const COMUNI = 'Ogni 30 € di spesa, un buono da 5 € | Ogni trenta euro di sp
 const INIZIALI = [FRASI_INIZIALI[NEG], COMUNI].filter(Boolean).join('\n');
 
 const K = 'vetrina_' + NEG;
-let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true };
+let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true, nomeVoce: '', ritmo: 95 };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
 const salva = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
 
@@ -171,16 +173,16 @@ function leggiProdotti(d) {
     if (m.has(k)) return;
     const ora = Math.round(prezzo * (100 - s)) / 100;
     m.set(k, { titolo: pulita(p), desc: lunga(p), marca: [marcaPulita(p.catalogo), p.nome].filter(Boolean).join(' · '), prima: prezzo, ora, sconto: Math.floor(s), min30: Number(p.prezzoMin30) || 0, img: foto(im), codice: k,
-      voce: 'Guarda questa offerta: ' + pulita(p).toLowerCase() + (p.catalogo && !/natal|vari/i.test(p.catalogo) ? ' ' + frase(marcaPulita(p.catalogo)) : '') + ', con il ' + Math.floor(s) + ' per cento di sconto, a ' + euroVoce(ora) + '. Chiedi in cassa la tua taglia.' });
+      voce: ['Hai visto? ', 'Ti faccio vedere una cosa. ', 'Oggi c\'è una bella occasione. '][m.size % 3] + frase(pulita(p)) + (p.catalogo && !/natal|vari/i.test(p.catalogo) ? ' ' + frase(marcaPulita(p.catalogo)) : '') + ', con il ' + Math.floor(s) + ' per cento di sconto, a ' + euroVoce(ora) + '. Chiedi in cassa la tua taglia!' });
   });
   // a voce si propongono solo gli sconti forti; se sono troppo pochi, i migliori che ci sono
   const l = [...m.values()].sort((a, b) => b.sconto - a.sconto), forti = l.filter(x => x.sconto >= SCONTO_MINIMO);
   return forti.length >= 4 ? forti : l.slice(0, 4);
 }
 async function caricaProdotti() {
-  try { const r = await fetch(API_URL + '?action=b2c'); const d = await r.json(); if (d.ok) { PRODOTTI = leggiProdotti(d); try { localStorage.setItem(K + '_p3', JSON.stringify({ g: oggi(), l: PRODOTTI })); } catch (e) {} coda = []; if (!attuale) mostra(prossima(), false); } } catch (e) {}
+  try { const r = await fetch(API_URL + '?action=b2c'); const d = await r.json(); if (d.ok) { PRODOTTI = leggiProdotti(d); try { localStorage.setItem(K + '_p4', JSON.stringify({ g: oggi(), l: PRODOTTI })); } catch (e) {} coda = []; if (!attuale) mostra(prossima(), false); } } catch (e) {}
 }
-try { const c = JSON.parse(localStorage.getItem(K + '_p3') || 'null'); if (c && c.g === oggi()) PRODOTTI = c.l; } catch (e) {}
+try { const c = JSON.parse(localStorage.getItem(K + '_p4') || 'null'); if (c && c.g === oggi()) PRODOTTI = c.l; } catch (e) {}
 function mescola(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function prossima() {
   if (!coda.length) {   // alterna due prodotti e una frase del negozio
@@ -206,17 +208,23 @@ function mostra(o, vicino) {
 }
 
 // ===== VOCE =====
-let VOCE = null;
-const scegliVoce = () => { if (!window.speechSynthesis) return; const v = speechSynthesis.getVoices().filter(x => /^it/i.test(x.lang)); VOCE = v.find(x => /google|natural|premium|enhanced/i.test(x.name)) || v[0] || null; };
+let VOCE = null, VOCI = [];
+const scegliVoce = () => { if (!window.speechSynthesis) return; const v = speechSynthesis.getVoices().filter(x => /^it/i.test(x.lang)); VOCI = v; VOCE = v.find(x => x.voiceURI === S.nomeVoce) || v.find(x => /google|natural|premium|enhanced/i.test(x.name)) || v[0] || null; };
 scegliVoce(); if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', scegliVoce);
-let parlaAdesso = false, sicurezza = 0;
+let giroVoce = 0, parlaAdesso = false, sicurezza = 0;
 function parla(t) {
   if (!S.voce || !window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; if (VOCE) u.voice = VOCE; u.rate = .97;
-  parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => parlaAdesso = false, 20000);
-  u.onend = u.onerror = () => { parlaAdesso = false; };
-  speechSynthesis.speak(u);
+  const mio = ++giroVoce, pezzi = t.match(/[^.!?]+[.!?]*/g).map(x => x.trim()).filter(Boolean);   // una frase alla volta: respiro naturale tra l'una e l'altra
+  parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => parlaAdesso = false, 25000);
+  const avanti = k => {
+    if (mio !== giroVoce) return;
+    if (k >= pezzi.length) { parlaAdesso = false; return; }
+    const u = new SpeechSynthesisUtterance(pezzi[k]); u.lang = 'it-IT'; if (VOCE) u.voice = VOCE; u.rate = S.ritmo / 100;
+    let fatto = false; const poi = () => { if (!fatto) { fatto = true; setTimeout(() => avanti(k + 1), 180); } };
+    u.onend = u.onerror = poi; speechSynthesis.speak(u);
+  };
+  avanti(0);
 }
 
 // ===== PRESENZA =====
@@ -299,14 +307,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && vi
 // ===== PULSANTI =====
 ['pointerdown', 'scroll', 'touchmove'].forEach(e => $('desc').addEventListener(e, () => { if ($('desc').scrollTop) ultimoCambio = Date.now(); }, { passive: true }));   // chi legge non perde la pagina
 const disegnaVoce = () => $('b-voce').textContent = S.voce ? '🔊' : '🔇';
-$('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.voce && window.speechSynthesis) { speechSynthesis.cancel(); parlaAdesso = false; } };
+$('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.voce && window.speechSynthesis) { giroVoce++; speechSynthesis.cancel(); parlaAdesso = false; } };
 $('b-altra').onclick = () => { const o = prossima(); mostra(o, false); parla(o.voce); ultimoCambio = ultimaFrase = Date.now(); };
 $('b-int').onclick = () => { interessi++; $('b-int').textContent = attuale.codice ? 'Chiedi in cassa: ' + attuale.codice : 'Chiedi in cassa'; parla('Ottima scelta. Chiedi in cassa, ti aiutiamo subito.'); ultimoCambio = Date.now() + 15000; };
-const etichette = () => { $('t-dist').textContent = NOMI_DIST[$('i-dist').value - 1]; $('t-pausa').textContent = $('i-pausa').value + ' secondi'; };
-$('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; etichette(); $('posto-video').append(video); video.play().catch(() => {}); $('v-imp').hidden = false; };
+const etichette = () => { $('t-dist').textContent = NOMI_DIST[$('i-dist').value - 1]; $('t-pausa').textContent = $('i-pausa').value + ' secondi'; $('t-ritmo').textContent = $('i-ritmo').value + '%'; };
+$('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; $('i-ritmo').value = S.ritmo; scegliVoce();
+  $('i-voce').replaceChildren(...(VOCI.length ? VOCI : [{ name: 'Nessuna voce italiana sul tablet', voiceURI: '' }]).map((v, k) => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = (VOCI.length ? (k + 1) + '. ' : '') + v.name + (v.localService === false ? ' (online)' : ''); o.selected = v === VOCE; return o; }));
+  etichette(); $('posto-video').append(video); video.play().catch(() => {}); $('v-imp').hidden = false; };
 $('i-dist').oninput = () => { S.dist = +$('i-dist').value; etichette(); }; $('i-pausa').oninput = etichette;
+const provaVoce = () => parla(saluto() + '! ' + ((PRODOTTI[0] || leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce));
+$('i-voce').onchange = () => { S.nomeVoce = $('i-voce').value; salva(); scegliVoce(); provaVoce(); };
+$('i-ritmo').oninput = etichette; $('i-ritmo').onchange = () => { S.ritmo = +$('i-ritmo').value; salva(); provaVoce(); };
 $('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-pausa').value; S.frasi = $('i-frasi').value; salva(); coda = []; $('deposito').append(video); video.play().catch(() => {}); $('v-imp').hidden = true; };
-$('b-prova').onclick = () => parla(saluto() + '! ' + (leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce);
+$('b-prova').onclick = provaVoce;
 $('b-orig').onclick = () => { $('i-frasi').value = INIZIALI; };
 
 $('ver').textContent = 'Versione ' + VERSIONE;
