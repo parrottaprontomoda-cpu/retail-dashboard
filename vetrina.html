@@ -100,7 +100,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '5';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '6';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -115,11 +115,14 @@ const FRASI_INIZIALI = {
 };
 const SCONTO_MINIMO = 20;   // per cento
 const COMUNI = 'Ogni 30 € di spesa, un buono da 5 € | Ogni trenta euro di spesa ricevi un buono da cinque euro, da usare con la nostra card. Chiedi in cassa come averla.';
-const INIZIALI = [FRASI_INIZIALI[NEG], COMUNI].filter(Boolean).join('\n');
+const CARD = 'Hai già la nostra card? | Hai già la nostra card? Se non ce l\'hai, registrati in cassa: è gratis, e puoi usare i buoni sconto in tutti i nostri negozi.';
+const INIZIALI = [FRASI_INIZIALI[NEG], COMUNI, CARD].filter(Boolean).join('\n');
 
 const K = 'vetrina_' + NEG;
 let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true, nomeVoce: '', ritmo: 95 };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
+// chi aveva già salvato le impostazioni riceve la frase della card una volta sola (poi può toglierla)
+if (!S.card) { if (!S.frasi.includes('Hai già la nostra card')) S.frasi = S.frasi.trim() + '\n' + CARD; S.card = 1; try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
 const salva = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
 
 // ===== PROPOSTE =====
