@@ -79,7 +79,7 @@
   <h1>Vetrina parlante</h1>
   <p>Appoggia il tablet accanto alla cassa, con lo schermo e la telecamera verso i clienti e il volume alto.</p>
   <p>Premi Avvia e poi <b>Consenti</b> quando il tablet chiede la telecamera.</p>
-  <p id="avv"></p>
+  <p id="avv"></p><p id="ver" style="font-size:14px;opacity:.7"></p>
   <button class="bt pieno" id="b-avvia">Avvia</button>
 </div></div>
 
@@ -98,6 +98,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
+const VERSIONE = '4';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -308,6 +309,12 @@ $('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-paus
 $('b-prova').onclick = () => parla(saluto() + '! ' + (leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce);
 $('b-orig').onclick = () => { $('i-frasi').value = INIZIALI; };
 
+$('ver').textContent = 'Versione ' + VERSIONE;
+// Chrome può tenere in memoria la pagina vecchia per qualche minuto: prima di partire controllo se ce n'è una nuova
+fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+  const m = /const VERSIONE = '(\d+)'/.exec(t);
+  if (m && +m[1] > +VERSIONE && q.get('v') !== m[1] && !video.srcObject) { q.set('v', m[1]); location.replace(location.pathname + '?' + q); }
+}).catch(() => {});
 $('insegna').textContent = NOME; document.title = 'Vetrina parlante · ' + NOME;
 disegnaVoce(); mostra(prossima(), false); caricaProdotti(); setInterval(caricaProdotti, 30 * 60000);
 if (q.get('prova')) setInterval(() => { $('avv').textContent = PRODOTTI.map(x => x.marca + ' => ' + x.voce).join(' ### '); }, 2000);
