@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prova IA sul telefono</title>
+<!--
+  PROVA IA: pagina di test, separata da vetrina.html. Il tablet manda le domande a un telefono sullo stesso Wi-Fi
+  dove gira OlliteRT (modello Gemma). Le domande non passano da internet. Uso: prova-ia.html?negozio=caramello
+-->
+<style>
+  *{box-sizing:border-box;margin:0}
+  [hidden]{display:none!important}
+  body{background:#fbf5ec;color:#3a2418;font:18px/1.45 system-ui,sans-serif;padding:16px;max-width:860px;margin:auto}
+  h1{font-size:24px;margin-bottom:12px} h2{font-size:18px;margin-bottom:8px}
+  section{background:#fff;border:1px solid #e3d0b8;border-radius:12px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:15px;margin:10px 0 4px}
+  input,select,textarea,button{font:inherit;color:inherit;width:100%;padding:11px;border:1px solid #b99b7d;border-radius:8px;background:#fff}
+  textarea{min-height:150px;font-size:15px}
+  button{background:#a8551c;border-color:#a8551c;color:#fff;font-weight:600;margin-top:10px;cursor:pointer}
+  button.chiaro{background:#f1dfc8;border-color:#d9bd9b;color:#3a2418}
+  button:disabled{opacity:.5}
+  .griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 10px}
+  .stato{margin-top:10px;font-size:16px} .ok{color:#1d6b36} .no{color:#b3261e}
+  #risposta{font-size:25px;line-height:1.35;min-height:70px;white-space:pre-wrap}
+  .riga{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:16px} .riga input{width:22px;height:22px}
+</style>
+</head>
+<body>
+<h1>Prova IA sul telefono</h1>
+
+<section>
+  <h2>1. Collega il telefono</h2>
+  <label for="ip">Indirizzo mostrato da OlliteRT (esempio 192.168.1.50:8000)</label>
+  <input id="ip" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="192.168.1.50:8000">
+  <button id="collega">Collega</button>
+  <div id="stato" class="stato" role="status"></div>
+  <div id="box-modello" hidden><label for="modello">Modello</label><select id="modello"></select></div>
+</section>
+
+<section>
+  <h2>2. Articoli che l'IA può proporre</h2>
+  <div id="stato-art" class="stato" role="status">Carico le offerte del negozio…</div>
+  <label for="elenco">Uno per riga: si può modificare</label>
+  <textarea id="elenco"></textarea>
+</section>
+
+<section>
+  <h2>3. Prova</h2>
+  <label for="acquisto">Il cliente ha comprato</label>
+  <input id="acquisto" value="Felpa bambino taglia 6 anni">
+  <button id="proponi" class="prova" disabled>Cosa gli proponi?</button>
+  <label for="domanda">Oppure fai una domanda da cliente</label>
+  <input id="domanda" value="Avete scarpe da calcio?">
+  <button id="chiedi" class="prova" disabled>Chiedi</button>
+  <div class="griglia" id="pronte"></div>
+  <div class="riga"><input type="checkbox" id="voce" checked><label for="voce" style="margin:0">Leggi la risposta a voce</label></div>
+</section>
+
+<section>
+  <h2>Risposta</h2>
+  <div id="risposta" aria-live="polite">—</div>
+  <div id="tempi" class="stato"></div>
+  <div id="controllo" class="stato"></div>
+</section>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
+const $ = id => document.getElementById(id);
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const NEG = slug(new URLSearchParams(location.search).get('negozio')) || 'caramello';
+const NOME = { caramello: 'Caramello', peploshoplocri: 'Peplo', parrottapointlocri: 'Parrotta Point', parrottapointchiaravalle: 'Parrotta Point' }[NEG] || 'il negozio';
+const leggi = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const scrivi = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const dillo = (id, t, c) => { $(id).textContent = t; $(id).className = 'stato ' + (c || ''); };
+let BASE = '', occupato = false;
+$('ip').value = leggi('provaia_ip');
+
+// solo indirizzi della rete di casa/negozio: le domande non devono uscire su internet
+function indirizzo(t) {
+  const m = /^(?:http:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?(?:\/.*)?$/.exec(t.trim());
+  if (!m || !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(m[1])) return '';
+  return 'http://' + m[1] + ':' + (m[2] || '8000');
+}
+async function chiama(percorso, opz, attesa) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), attesa);
+  try { return await fetch(BASE + percorso, Object.assign({ signal: c.signal }, opz)); } finally { clearTimeout(t); }
+}
+const pronti = si => document.querySelectorAll('.prova').forEach(b => b.disabled = !si);
+
+$('collega').onclick = async () => {
+  BASE = indirizzo($('ip').value); pronti(false); $('box-modello').hidden = true;
+  if (!BASE) return dillo('stato', 'Indirizzo non valido: servono i numeri mostrati da OlliteRT, per esempio 192.168.1.50:8000', 'no');
+  dillo('stato', 'Mi collego… Se il tablet chiede il permesso per la rete locale, tocca Consenti.');
+  try {
+    const r = await chiama('/v1/models', {}, 30000);
+    if (!r.ok) throw new Error('il telefono ha risposto con errore ' + r.status);
+    const l = ((await r.json()).data || []).map(x => x.id);
+    if (!l.length) throw new Error('sul telefono non c\'è nessun modello avviato');
+    $('modello').replaceChildren(...l.map(x => new Option(x, x))); $('box-modello').hidden = l.length < 2;
+    scrivi('provaia_ip', $('ip').value.trim());
+    dillo('stato', 'Collegato a ' + l[0], 'ok'); pronti(true);
+  } catch (e) {
+    dillo('stato', e.name === 'TypeError' || e.name === 'AbortError'
+      ? 'Il telefono non risponde. Controlla: server avviato in OlliteRT, stesso Wi-Fi (non la rete ospiti), permesso "rete locale" concesso a Chrome, e ' + location.origin + ' scritto in "CORS Allowed Origins".'
+      : 'Non riuscito: ' + e.message, 'no');
+  }
+};
+
+async function carica() {
+  try {
+    const d = await (await fetch(API_URL + '?action=b2c')).json(), visti = new Set(), out = [];
+    for (const p of d.products || []) {
+      if (p.disponibile === false || p.prevendita || !(p.negoziAuto || []).concat(p.negoziMan || []).some(n => slug(n).includes(NEG))) continue;
+      const k = String(p.codiceProdotto || p.id), prezzo = Number(p.prezzo) || 0;
+      if (!prezzo || visti.has(k)) continue; visti.add(k);
+      const g = new Date(), oggi = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-' + String(g.getDate()).padStart(2, '0');
+      const s = Number(p.sconto) || 0, vale = s > 0 && s < 100 && !(p.scontoFino && oggi > p.scontoFino);
+      const nome = String(p.descrizione || p.nome || p.categoria || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+      if (nome) out.push({ s: vale ? s : 0, t: nome + ' - ' + (vale ? Math.round(prezzo * (100 - s)) / 100 : prezzo).toFixed(2).replace('.', ',') + ' euro' });
+    }
+    if (!out.length) throw 0;
+    const l = out.sort((a, b) => b.s - a.s).slice(0, 12);
+    $('elenco').value = l.map(x => x.t).join('\n');
+    dillo('stato-art', l.length + ' articoli dal catalogo di ' + NOME, 'ok');
+  } catch (e) { dillo('stato-art', 'Catalogo non disponibile: scrivi qui sotto qualche articolo con il prezzo.', 'no'); }
+}
+
+const ISTRUZIONI = () => `Sei l'assistente del negozio di abbigliamento ${NOME}. Parli con un cliente, in italiano semplice e cordiale, massimo 2 frasi brevi, senza elenchi né simboli.
+Puoi proporre SOLO articoli dell'elenco, con il prezzo scritto nell'elenco. Non inventare articoli, prezzi, sconti, taglie o colori.
+Se la risposta non è nell'elenco, di' di chiedere alla commessa in cassa.
+ELENCO:
+${$('elenco').value.trim()}`;
+
+// controllo semplice: ogni prezzo detto dall'IA deve esistere nell'elenco
+const numero = x => Number(x.replace(',', '.')).toFixed(2);
+function prezzi(t) { return [...t.matchAll(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)|€\s*(\d+(?:[.,]\d{1,2})?)/gi)].map(m => numero(m[1] || m[2])); }
+function verifica(t) {
+  const buoni = new Set(prezzi($('elenco').value)), detti = prezzi(t), falsi = detti.filter(x => !buoni.has(x));
+  if (falsi.length) dillo('controllo', 'Attenzione: prezzo non presente nell\'elenco (' + falsi.join(', ') + ')', 'no');
+  else dillo('controllo', detti.length ? 'Il prezzo detto è nell\'elenco. Controlla a occhio che sia quello dell\'articolo giusto.' : 'Nessun prezzo nella risposta. Controlla a occhio che l\'articolo esista.', 'ok');
+}
+function parla(t) {
+  if (!$('voce').checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT';
+  const v = speechSynthesis.getVoices().find(x => /^it/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u);
+}
+async function prova(testo) {
+  if (occupato || !testo.trim()) return;
+  occupato = true; pronti(false); $('risposta').textContent = '…'; dillo('tempi', 'Il telefono sta pensando…'); dillo('controllo', '');
+  const t0 = performance.now(), sec = () => ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',');
+  const c = new AbortController(), limite = setTimeout(() => c.abort(), 90000);
+  let tutto = '', primo = '';
+  try {
+    const r = await fetch(BASE + '/v1/chat/completions', { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: $('modello').value, stream: true, temperature: 0.3, max_tokens: 150, messages: [{ role: 'system', content: ISTRUZIONI() }, { role: 'user', content: testo }] }) });
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'il telefono ha rifiutato la richiesta: scrivi ' + location.origin + ' in "CORS Allowed Origins" e riavvia il server' : 'errore ' + r.status + ' dal telefono');
+    const lettore = r.body.getReader(), dec = new TextDecoder(); let resto = '';
+    for (;;) {
+      const { value, done } = await lettore.read();
+      resto += done ? '\n' : dec.decode(value, { stream: true });
+      const righe = resto.split('\n'); resto = righe.pop();
+      for (const x of righe) {
+        if (!x.startsWith('data:') || x.includes('[DONE]')) continue;
+        const j = JSON.parse(x.slice(5)); if (j.error) throw new Error(j.error.message || 'errore del modello');
+        const p = j.choices?.[0]?.delta?.content || ''; if (!p) continue;
+        if (!primo) primo = sec(); tutto += p; $('risposta').textContent = tutto;
+      }
+      if (done) break;
+    }
+    if (!tutto.trim()) throw new Error('risposta vuota');
+    dillo('tempi', 'Prima parola dopo ' + primo + ' secondi, risposta completa in ' + sec() + ' secondi');
+    verifica(tutto); parla(tutto);
+  } catch (e) {
+    if (!tutto) $('risposta').textContent = '—';
+    dillo('tempi', e.name === 'AbortError' ? 'Troppo lento: nessuna risposta completa in 90 secondi.' : e.name === 'TypeError' ? 'Collegamento perso: controlla che il server sia ancora avviato sul telefono.' : 'Non riuscito: ' + e.message, 'no');
+  } finally { clearTimeout(limite); occupato = false; pronti(true); }
+}
+$('proponi').onclick = () => prova('Il cliente ha appena comprato: ' + $('acquisto').value + '. Rivolgiti a lui e proponigli un solo articolo dell\'elenco che ci sta bene insieme.');
+$('chiedi').onclick = () => prova($('domanda').value);
+['Mi fai un po\' di sconto?', 'Cerco un regalo sotto i 30 euro', 'C\'è la taglia 8 anni?'].forEach(t => {
+  const b = document.createElement('button'); b.className = 'chiaro prova'; b.disabled = true; b.textContent = t; b.onclick = () => { $('domanda').value = t; prova(t); }; $('pronte').append(b);
+});
+carica();
+</script>
+</body>
+</html>
