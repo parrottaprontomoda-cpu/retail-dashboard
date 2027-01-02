@@ -56,6 +56,17 @@
   .box input[type=range]{width:100%;height:36px}
   .riga{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
   .box input[type=text]{width:100%;min-height:54px;padding:10px 14px;font-size:20px;border:1px solid var(--caramello);border-radius:10px;background:#fff;user-select:text;-webkit-user-select:text}
+  #v-cli{align-items:stretch;z-index:6}
+  #v-cli .dentro{max-width:1150px;width:100%;margin:auto;text-align:center}
+  #c-nome{font-size:clamp(34px,5.4vw,64px);color:var(--caramello);line-height:1.1}
+  #c-vant{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:22px 0}
+  .vant{background:#fff;border:2px solid var(--chiaro);border-radius:18px;padding:14px 26px;min-width:210px;font-size:19px}
+  .vant b{display:block;font-size:clamp(34px,4.6vw,54px);line-height:1.1;color:var(--rosso)}
+  #c-tit{font-size:24px;margin-bottom:12px}
+  #c-capi{display:flex;justify-content:center;gap:18px}
+  .capo{flex:0 1 240px;min-width:0;background:#fff;border-radius:16px;padding:10px;font-size:18px}
+  .capo img{width:100%;height:clamp(120px,30vh,260px);object-fit:contain;display:block;margin-bottom:8px}
+  .capo b{display:block;color:var(--rosso);font-size:24px}
   .ok{color:#1d6b36}.no{color:var(--rosso)}
   #video{width:220px;max-width:100%;border-radius:10px;background:#000;transform:scaleX(-1)}
   #diag{font:15px/1.5 system-ui,sans-serif;margin-top:8px}
@@ -86,9 +97,14 @@
   <label for="i-ip">Telefono con l'IA (indirizzo in OlliteRT, scheda Status)</label><input type="text" id="i-ip" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="192.168…:8000">
   <p id="st-ia" role="status" style="margin:8px 0"></p>
   <button class="bt" id="b-collega" style="margin-bottom:14px">Collega l'IA</button>
+  <p id="st-cassa" role="status"></p>
   <p id="st-voce" role="status"></p>
   <p id="avv"></p><p id="ver" style="font-size:14px;opacity:.7"></p>
   <button class="bt pieno" id="b-avvia">Avvia</button>
+</div></div>
+
+<div class="velo" id="v-cli" hidden><div class="dentro">
+  <div id="c-nome"></div><div id="c-vant"></div><div id="c-tit"></div><div id="c-capi"></div>
 </div></div>
 
 <div class="velo" id="v-ia" hidden><div class="box">
@@ -120,7 +136,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '2';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '3';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -206,7 +222,7 @@ function leggiProdotti(d) {
   return forti.length >= 4 ? forti : l.slice(0, 4);
 }
 async function caricaProdotti() {
-  try { const r = await fetch(API_URL + '?action=b2c'); const d = await r.json(); if (d.ok) { PRODOTTI = leggiProdotti(d); try { localStorage.setItem(K + '_p4', JSON.stringify({ g: oggi(), l: PRODOTTI })); } catch (e) {} coda = []; if (!attuale) mostra(prossima(), false); } } catch (e) {}
+  try { const r = await fetch(API_URL + '?action=b2c'); const d = await r.json(); if (d.ok) { PRODOTTI = leggiProdotti(d); leggiCatalogo(d); try { localStorage.setItem(K + '_p4', JSON.stringify({ g: oggi(), l: PRODOTTI })); } catch (e) {} coda = []; if (!attuale) mostra(prossima(), false); } } catch (e) {}
 }
 try { const c = JSON.parse(localStorage.getItem(K + '_p4') || 'null'); if (c && c.g === oggi()) PRODOTTI = c.l; } catch (e) {}
 function mescola(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -292,7 +308,7 @@ const frasePronta = o => pezziDi(o.voce).every(x => fatte.has(chiave(x)));
 // quando non c'è nessuno davanti prepara le frasi, una alla volta: prima quelle fisse, poi le prossime offerte
 setInterval(() => {
   if (!diPaola() || lavoro || attesaP.length || inCorso.size || parlaAdesso || !libero() || Date.now() - ultimoVisto < 6000) return;
-  const voci = ['Buongiorno! Buon pomeriggio! Buonasera!', 'Vediamo un po\'.', 'Chiedi in cassa la tua taglia.', 'Ottima scelta. Chiedi in cassa, ti aiutiamo subito.', 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.'].concat(leggiFrasi().map(f => f.voce), coda.map(o => o.voce), PRODOTTI.slice(0, 150).map(o => o.voce));
+  const voci = [CASSA || DEMO ? BENV_CLI : '', 'Buongiorno! Buon pomeriggio! Buonasera!', 'Vediamo un po\'.', 'Chiedi in cassa la tua taglia.', 'Ottima scelta. Chiedi in cassa, ti aiutiamo subito.', 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.'].concat(leggiFrasi().map(f => f.voce), coda.map(o => o.voce), PRODOTTI.slice(0, 150).map(o => o.voce));
   for (const t of voci) for (const x of pezziDi(t)) if (!fatte.has(chiave(x))) return void audioDi(x).catch(() => {});
 }, 700);
 function prossimaDaDire() {   // tra le prossime proposte sceglie la prima già pronta a voce
@@ -405,13 +421,82 @@ $('b-avvia').onclick = async () => {
     $('b-avvia').disabled = false; return;
   }
   sveglio(); setInterval(() => { if (blocco && blocco.released && !document.hidden) sveglio(); }, 30000); $('v-inizio').hidden = true;
-  if (S.nomeVoce !== 'paola' || diPaola()) parla('Vetrina pronta.'); if (!IA && $('i-ip').value) collega(); giro(); preparaRilevatore();
+  if (S.nomeVoce !== 'paola' || diPaola()) parla('Vetrina pronta.'); ascoltaCassa(); if (!IA && $('i-ip').value) collega(); giro(); preparaRilevatore();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && video.srcObject) { sveglio(); video.play().catch(() => {}); } });
 
+// ===== CLIENTE ALLA CASSA =====
+// La cassa (solo nei negozi abbinati) avvisa quando si seleziona un cliente con card: nome di battesimo, punti, buoni e capi adatti.
+// Il codice del tablet arriva con il link nella mail del negozio (dopo il #) e resta solo su questo tablet. Niente viene salvato qui.
+const BENV_CLI = 'Ciao! Guarda sullo schermo i tuoi vantaggi.', DEMO = !!q.get('demo'), K_CASSA = 'cassa_' + NEG;
+let CASSA = null, idCli = 0, cliDa = 0, chiudiCli = 0, CATALOGO = new Map();
+(function () {
+  const h = new URLSearchParams(location.hash.slice(1)), u = h.get('cassa') || '', c = h.get('codice') || '';
+  if (/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(u) && /^[a-f0-9]{40,80}$/.test(c)) { try { localStorage.setItem(K_CASSA, JSON.stringify({ u, c })); } catch (e) {} CASSA = { u, c }; }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);   // il codice non resta nell'indirizzo
+  if (!CASSA) try { CASSA = JSON.parse(localStorage.getItem(K_CASSA) || 'null'); } catch (e) {}
+})();
+function leggiCatalogo(d) {   // foto, nome e prezzo di tutti i capi di questo negozio, anche non scontati
+  const m = new Map();
+  (d.products || []).forEach(p => {
+    const k = String(p.codiceProdotto || '').trim().toUpperCase(), prezzo = Number(p.prezzo) || 0, s = Number(p.sconto) || 0;
+    if (!k || m.has(k) || !prezzo || p.disponibile === false || p.prevendita || !(p.negoziAuto || []).concat(p.negoziMan || []).some(n => slug(n).includes(NEG))) return;
+    const im = [].concat(p.immagini || [], p.immagine || []).find(u => u && !/youtu/.test(u)); if (!im) return;
+    m.set(k, { titolo: pulita(p), img: foto(im), ora: s > 0 && s < 100 && !(p.scontoFino && oggi() > p.scontoFino) ? Math.round(prezzo * (100 - s)) / 100 : prezzo });
+  });
+  CATALOGO = m;
+}
+async function chiediCassa() {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try { return await (await fetch(CASSA.u, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ azione: 'tablet-leggi', negozio: NEG, codice: CASSA.c }) })).json(); }
+  finally { clearTimeout(t); }
+}
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function mostraCliente(d) {
+  $('c-nome').textContent = 'Ciao' + (d.nome ? ' ' + d.nome : '') + '!';
+  const v = [], dato = (n, t) => { const x = el('div', 'vant'); x.append(el('b', '', n), t); v.push(x); };
+  dato(Number(d.punti) || 0, d.punti === 1 ? 'punto' : 'punti');
+  if (d.buoni && d.buoni.n) dato(eur(Number(d.buoni.euro) || 0), (d.buoni.n === 1 ? 'in 1 buono' : 'in ' + d.buoni.n + ' buoni') + (d.buoni.scade ? (d.buoni.n === 1 ? ', scade il ' : ', il primo scade il ') + d.buoni.scade : ''));
+  (d.altri || []).forEach(t => { if (t === 'COMPLEANNO') dato('🎂', 'Il tuo buono compleanno ti aspetta'); else if (!v.some(x => x.dataset.sc)) { dato('🎁', 'Hai uno sconto riservato: chiedi in cassa'); v[v.length - 1].dataset.sc = 1; } });
+  $('c-vant').replaceChildren(...v);
+  let capi = (d.capi || []).map(a => CATALOGO.get(String(a.codice || '').trim().toUpperCase())).filter(Boolean).slice(0, 3), tit = 'Scelti per te, li trovi qui in negozio';
+  if (d.capi && !capi.length) { capi = PRODOTTI.slice(0, 40).sort(() => Math.random() - .5).slice(0, 3); tit = 'Le offerte di oggi'; }
+  $('c-tit').textContent = capi.length ? tit : '';
+  $('c-capi').replaceChildren(...capi.map(x => { const c = el('div', 'capo'), i = new Image(); i.alt = ''; i.src = x.img; i.onerror = () => i.remove(); c.append(i, x.titolo, el('b', '', eur(x.ora))); return c; }));
+}
+function viaCliente() { clearTimeout(chiudiCli); $('v-cli').hidden = true; $('c-nome').textContent = ''; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); ultimoCambio = ultimaFrase = Date.now(); }
+let firmaCli = '';
+function arrivaCassa(m) {
+  if (m.dati) {
+    const f = m.id + JSON.stringify(m.dati); if (f === firmaCli) return; firmaCli = f;
+    const nuovo = m.id !== idCli; if (!nuovo && $('v-cli').hidden) return;   // gia' chiuso: non si riapre
+    idCli = m.id; if (nuovo) { cliDa = Date.now(); chiudiIA(); }
+    mostraCliente(m.dati); $('v-cli').hidden = false;
+    if (nuovo) parla(BENV_CLI);
+    clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, 60000);
+  } else if (m.id === idCli && idCli && !$('v-cli').hidden && firmaCli !== 'fine') {
+    firmaCli = 'fine'; $('c-nome').textContent = 'Grazie, a presto!'; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); $('c-tit').textContent = '';
+    clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, 5000);
+  }
+}
+async function ascoltaCassa() {
+  if (DEMO) {
+    const d = { nome: 'Maria', punti: 120 }, id = Date.now();
+    setTimeout(() => arrivaCassa({ id, dati: d }), 6000);
+    setTimeout(() => arrivaCassa({ id, dati: Object.assign({}, d, { buoni: { n: 2, euro: 10, scade: '10/01' }, altri: ['COMPLEANNO'], capi: [...CATALOGO.keys()].slice(0, 3).map(codice => ({ codice })) }) }), 9000);
+    return void setTimeout(() => arrivaCassa({ id, dati: null }), 40000);
+  }
+  if (!CASSA) return;
+  if (!document.hidden) try { const m = await chiediCassa(); if (m.ok) arrivaCassa(m); } catch (e) {}
+  setTimeout(ascoltaCassa, !$('v-cli').hidden || Date.now() - ultimoVisto < 30000 ? 2000 : 6000);   // piu' spesso se c'e' qualcuno davanti
+}
+$('v-cli').onclick = viaCliente;   // un tocco chiude la scheda
+if (DEMO) { $('st-cassa').textContent = '🧾 Dimostrazione con una cliente inventata: compare 6 secondi dopo Avvia'; }
+else if (CASSA) { $('st-cassa').textContent = '🧾 Controllo il collegamento con la cassa…'; chiediCassa().then(m => { $('st-cassa').textContent = m.ok ? '🧾 Cassa collegata' : '🧾 Cassa non collegata: apri di nuovo il link arrivato nella mail del negozio'; $('st-cassa').className = m.ok ? 'ok' : 'no'; }, () => { $('st-cassa').textContent = '🧾 Cassa non raggiungibile adesso: la vetrina funziona lo stesso'; $('st-cassa').className = 'no'; }); }
+
 // ===== IA SUL TELEFONO =====
 let IA = '', MODELLO = '', occupata = false, chiusura = 0;
-const libero = () => !occupata && $('v-ia').hidden;
+const libero = () => !occupata && $('v-ia').hidden && $('v-cli').hidden;
 try { $('i-ip').value = localStorage.getItem('provaia_ip') || ''; } catch (e) {}   // lo stesso indirizzo usato in prova-ia.html
 async function collega() {
   const m = /^(?:http:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?(?:\/.*)?$/.exec($('i-ip').value.trim());
