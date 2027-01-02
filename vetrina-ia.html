@@ -136,7 +136,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '3';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '4';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -226,7 +226,14 @@ async function caricaProdotti() {
 }
 try { const c = JSON.parse(localStorage.getItem(K + '_p4') || 'null'); if (c && c.g === oggi()) PRODOTTI = c.l; } catch (e) {}
 function mescola(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Cliente con la card gia' riconosciuto in cassa: finche' e' qui non gli si chiede di registrarsi
+let cardFino = 0;
+const daSaltare = o => Date.now() < cardFino && !o.codice && /\bcard\b|tessera|registr/i.test(o.titolo + ' ' + o.voce);
 function prossima() {
+  for (let i = 0; i < 60; i++) { const o = prossimaQualsiasi(); if (!daSaltare(o)) return o; }
+  return { titolo: 'Grazie della tua visita', voce: 'Grazie della tua visita.' };
+}
+function prossimaQualsiasi() {
   if (!coda.length) {   // alterna due prodotti e una frase del negozio
     const p = mescola(PRODOTTI), f = mescola(leggiFrasi());
     if (!p.length) coda = f;
@@ -314,7 +321,7 @@ setInterval(() => {
 function prossimaDaDire() {   // tra le prossime proposte sceglie la prima già pronta a voce
   if (!diPaola()) return prossima();
   if (!coda.length) coda.unshift(prossima());
-  const i = coda.findIndex(frasePronta); return i > 0 ? coda.splice(i, 1)[0] : prossima();
+  const i = coda.findIndex(o => frasePronta(o) && !daSaltare(o)); return i > 0 ? coda.splice(i, 1)[0] : prossima();
 }
 async function parlaPaola(t, limite) {
   const mio = ++giroVoce, pezzi = pezziDi(t); let detti = 0;
@@ -464,13 +471,14 @@ function mostraCliente(d) {
   $('c-tit').textContent = capi.length ? tit : '';
   $('c-capi').replaceChildren(...capi.map(x => { const c = el('div', 'capo'), i = new Image(); i.alt = ''; i.src = x.img; i.onerror = () => i.remove(); c.append(i, x.titolo, el('b', '', eur(x.ora))); return c; }));
 }
-function viaCliente() { clearTimeout(chiudiCli); $('v-cli').hidden = true; $('c-nome').textContent = ''; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); ultimoCambio = ultimaFrase = Date.now(); }
+function viaCliente() { clearTimeout(chiudiCli); $('v-cli').hidden = true; $('c-nome').textContent = ''; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); ultimoCambio = ultimaFrase = Date.now(); mostra(prossima(), false); }
 let firmaCli = '';
 function arrivaCassa(m) {
+  if (!m.dati && m.id && m.id === idCli) cardFino = Math.min(cardFino, Date.now() + 90000);   // vendita chiusa: ancora un minuto e mezzo, poi puo' esserci un altro cliente
   if (m.dati) {
     const f = m.id + JSON.stringify(m.dati); if (f === firmaCli) return; firmaCli = f;
     const nuovo = m.id !== idCli; if (!nuovo && $('v-cli').hidden) return;   // gia' chiuso: non si riapre
-    idCli = m.id; if (nuovo) { cliDa = Date.now(); chiudiIA(); }
+    idCli = m.id; if (nuovo) { cliDa = Date.now(); cardFino = Date.now() + 600000; chiudiIA(); }
     mostraCliente(m.dati); $('v-cli').hidden = false;
     if (nuovo) parla(BENV_CLI);
     clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, 60000);
