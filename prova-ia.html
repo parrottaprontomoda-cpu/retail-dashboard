@@ -22,6 +22,8 @@
   button.chiaro{background:#f1dfc8;border-color:#d9bd9b;color:#3a2418}
   button:disabled{opacity:.5}
   .griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 10px}
+  #foto,#proposto{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px} #proposto{grid-template-columns:minmax(0,260px)}
+  .carta{border:1px solid #e3d0b8;border-radius:10px;padding:8px;font-size:15px;overflow-wrap:anywhere} .carta img{width:100%;aspect-ratio:3/4;object-fit:contain;display:block;margin-bottom:6px} .carta b,.carta span,.carta small{display:block}
   .stato{margin-top:10px;font-size:16px} .ok{color:#1d6b36} .no{color:#b3261e}
   #risposta{font-size:25px;line-height:1.35;min-height:70px;white-space:pre-wrap}
   .riga{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:16px} .riga input{width:22px;height:22px}
@@ -44,6 +46,8 @@
   <div id="stato-art" class="stato" role="status">Carico le offerte del negozio…</div>
   <label for="elenco">Uno per riga: si può modificare</label>
   <textarea id="elenco"></textarea>
+  <button id="ricarica" class="chiaro">Ricarica i prodotti</button>
+  <div id="foto"></div>
 </section>
 
 <section>
@@ -61,6 +65,7 @@
 <section>
   <h2>Risposta</h2>
   <div id="risposta" aria-live="polite">—</div>
+  <div id="proposto"></div>
   <div id="tempi" class="stato"></div>
   <div id="controllo" class="stato"></div>
 </section>
@@ -108,23 +113,82 @@ $('collega').onclick = async () => {
   }
 };
 
+// nomi leggibili per l'IA: stesse regole di vetrina.html (niente codici né sigle)
+const frase = s => { s = String(s || '').toLowerCase().trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+// Nome breve, a schermo e a voce: parte dal capo ("felpa", "abito"...), al massimo 6 parole, senza codici né sigle.
+// Il codice resta scritto sotto, la descrizione lunga va nel riquadro scorrevole.
+const ABBR = { 'b.na': 'bimba', 'b.no': 'bimbo', bna: 'bimba', bno: 'bimbo', infantil: 'per bambini', 'd.': 'donna', 'u.': 'uomo', 'm/l': 'a maniche lunghe', 'm/c': 'a maniche corte', 'g/c': 'girocollo', 'c/capp': 'con cappuccio', 'c/capp.': 'con cappuccio', 'c/zip': 'con zip', 'f/zip': 'con zip', pant: 'pantalone', 'pant.': 'pantalone', 'cot/felp': 'in cotone felpato', 'cot.': 'cotone', 'giub.': 'giubbotto', giubotto: 'giubbotto', leggins: 'leggings', mamaglione: 'maglione', girl: 'da ragazza', baby: 'bambina', natale: 'di Natale' };
+const CAPO = /^(abit\w+|vestit\w+|felp\w+|magli\w+|maglion\w+|pantalon\w+|jeans|gonn\w+|legging\w*|giubb\w+|giacc\w+|parka|piumin\w+|cappott\w+|short\w*|bermuda|tut[ae]|tutin\w+|complet\w+|complett\w+|lupett\w+|camici\w+|t-shirt|polo|body|pigiam\w+|cardigan|gilet|cappell\w+|sciarp\w+|guant\w+|calz\w+|collant|ghettin\w+|scarp\w+|stival\w+|polacchin\w+|sneaker\w*|sandal\w+|ballerin\w+|copertin\w+|bavagli\w+|slip|boxer|reggisen\w+)$/;
+const FERMA = /^(indossat\w+|ideal\w+|dotat\w+|presenta\w*|perfett\w+|abbinat\w+|modello|assortit\w+)$/;
+const CODA = /^(con|in|da|di|a|e|per|su|il|la|lo|le|i|gli|un|una|del|della|dal|al|alla|morbid\w+)$/;
+const VIA = /^(art|cod|mod|rif|vari|varie|ai|pe|col|tg|mesi|anni|cf|pz)\.?$/;
+const nudo = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function nomeDa(testo, marca) {
+  const via = new Set(nudo(String(marca || '').toLowerCase()).split(/\s+/).filter(Boolean));
+  const w = String(testo || '').toLowerCase().replace(/([,;:!?]|\.(?=\s|$))/g, (m, c, k, t) => c === '.' && /(^|\s)[a-z.\/]{1,5}$/.test(t.slice(0, k)) && ABBR[t.slice(0, k + 1).split(/\s+/).pop()] ? '.' : ' | ')
+    .replace(/baby girl/g, 'da bambina').split(/\s+/).map(x => ABBR[x] || x).join(' ').split(/\s+/);
+  const i = w.findIndex(x => CAPO.test(x)); if (i < 0) return '';
+  const out = [];
+  for (const x of w.slice(i)) {
+    if (x === '|' || FERMA.test(x) || out.length >= 6) break;
+    if (/\d/.test(x) || via.has(nudo(x)) || VIA.test(x) || /^[^aeio]$/.test(x) || !/[a-zà-ù]/i.test(x)) continue;
+    out.push(x.replace(/[*_\[\]()"“”]/g, ''));
+  }
+  while (out.length > 1 && CODA.test(out[out.length - 1])) out.pop();
+  return out.join(' ');
+}
+const pulita = p => frase(nomeDa(p.descrizione, p.catalogo) || nomeDa(p.nome, p.catalogo) || nomeDa(p.nota, p.catalogo) || p.categoria || 'un capo scelto per te');
+const marcaPulita = s => String(s || '').replace(/\s+(AI|PE)\d*$/i, '').trim();
+const foto = u => { const m = /^https:\/\/lh3\.googleusercontent\.com\/([^?#]+?)(=[\w-]+)?$/.exec(u || ''); return m ? 'https://lh3.googleusercontent.com/' + m[1] + '=w900' : u; };
+let ARTICOLI = [];
+const euro = n => n.toFixed(2).replace('.', ',') + ' euro';
+function prepara(d) {
+  const visti = new Set(), out = [], g = new Date(), oggi = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-' + String(g.getDate()).padStart(2, '0');
+  for (const p of d.products || []) {
+    if (p.disponibile === false || p.prevendita || !(p.negoziAuto || []).concat(p.negoziMan || []).some(n => slug(n).includes(NEG))) continue;
+    const k = String(p.codiceProdotto || p.id), prezzo = Number(p.prezzo) || 0;
+    if (!prezzo || visti.has(k)) continue;
+    const nome = frase(nomeDa(p.descrizione, p.catalogo) || nomeDa(p.nome, p.catalogo) || nomeDa(p.nota, p.catalogo) || p.categoria || '');
+    if (!nome || /\d{3}/.test(nome)) continue;   // senza un nome comprensibile l'IA non può proporlo
+    visti.add(k);
+    const s = Number(p.sconto) || 0, vale = s > 0 && s < 100 && !(p.scontoFino && oggi > p.scontoFino);
+    const ora = vale ? Math.round(prezzo * (100 - s)) / 100 : prezzo, marca = frase(marcaPulita(p.catalogo));
+    const im = [].concat(p.immagini || [], p.immagine || []).find(u => u && !/youtu/.test(u));
+    out.push({ s: vale ? s : 0, nome, marca, ora, codice: k, img: im ? foto(im) : '', t: nome + (marca && !/natal|vari/i.test(marca) ? ' ' + marca : '') + ' - ' + euro(ora) });
+  }
+  out.sort((a, b) => b.s - a.s);
+  // al massimo 3 dello stesso tipo, così l'IA ha capi diversi da abbinare
+  const tipi = {}, righe = new Set(), l = [];
+  for (const x of out) { const t = x.nome.split(' ')[0].slice(0, 5).toLowerCase(); if ((tipi[t] || 0) >= 3 || righe.has(x.t)) continue; tipi[t] = (tipi[t] || 0) + 1; righe.add(x.t); l.push(x); if (l.length === 12) break; }
+  return l;
+}
+function carta(x) {
+  const d = document.createElement('div'); d.className = 'carta';
+  if (x.img) { const i = new Image(); i.src = x.img; i.alt = ''; i.onerror = () => i.remove(); d.append(i); }
+  const n = document.createElement('b'); n.textContent = x.nome; const m = document.createElement('span'); m.textContent = euro(x.ora); const c = document.createElement('small'); c.textContent = [x.marca, x.codice].filter(Boolean).join(' · ');
+  d.append(n, m, c); return d;
+}
 async function carica() {
-  try {
-    const d = await (await fetch(API_URL + '?action=b2c')).json(), visti = new Set(), out = [];
-    for (const p of d.products || []) {
-      if (p.disponibile === false || p.prevendita || !(p.negoziAuto || []).concat(p.negoziMan || []).some(n => slug(n).includes(NEG))) continue;
-      const k = String(p.codiceProdotto || p.id), prezzo = Number(p.prezzo) || 0;
-      if (!prezzo || visti.has(k)) continue; visti.add(k);
-      const g = new Date(), oggi = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-' + String(g.getDate()).padStart(2, '0');
-      const s = Number(p.sconto) || 0, vale = s > 0 && s < 100 && !(p.scontoFino && oggi > p.scontoFino);
-      const nome = String(p.descrizione || p.nome || p.categoria || '').replace(/\s+/g, ' ').trim().slice(0, 70);
-      if (nome) out.push({ s: vale ? s : 0, t: nome + ' - ' + (vale ? Math.round(prezzo * (100 - s)) / 100 : prezzo).toFixed(2).replace('.', ',') + ' euro' });
-    }
-    if (!out.length) throw 0;
-    const l = out.sort((a, b) => b.s - a.s).slice(0, 12);
-    $('elenco').value = l.map(x => x.t).join('\n');
-    dillo('stato-art', l.length + ' articoli dal catalogo di ' + NOME, 'ok');
-  } catch (e) { dillo('stato-art', 'Catalogo non disponibile: scrivi qui sotto qualche articolo con il prezzo.', 'no'); }
+  $('ricarica').disabled = true;
+  for (let giro = 1; giro <= 2; giro++) {
+    dillo('stato-art', giro === 1 ? 'Carico le offerte del negozio… può servire fino a mezzo minuto' : 'Il catalogo è lento: riprovo…');
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 40000);
+    try {
+      const l = prepara(await (await fetch(API_URL + '?action=b2c', { signal: c.signal })).json());
+      if (!l.length) throw new Error('nessun articolo');
+      ARTICOLI = l; $('elenco').value = l.map(x => x.t).join('\n'); $('foto').replaceChildren(...l.map(carta));
+      dillo('stato-art', l.length + ' articoli dal catalogo di ' + NOME, 'ok'); $('ricarica').disabled = false; return;
+    } catch (e) { if (giro === 2) dillo('stato-art', 'Catalogo non disponibile (' + (e.name === 'AbortError' ? 'troppo lento' : e.message || 'errore') + '). Tocca "Ricarica i prodotti" oppure scrivi qui sotto qualche articolo con il prezzo.', 'no'); }
+    finally { clearTimeout(t); }
+  }
+  $('ricarica').disabled = false;
+}
+// articolo citato dall'IA: stesso prezzo e più parole del nome in comune
+function mostraProposto(t) {
+  const detti = new Set(prezzi(t)), par = new Set(nudo(t.toLowerCase()).split(/[^a-z]+/)), base = new Set(nudo($('acquisto').value.toLowerCase()).split(/[^a-z]+/));
+  const punti = x => nudo((x.nome + ' ' + x.marca).toLowerCase()).split(/[^a-z]+/).filter(w => w.length > 3 && par.has(w) && !base.has(w)).length;
+  const l = ARTICOLI.filter(x => detti.has(x.ora.toFixed(2))).map(x => ({ x, n: punti(x) })).filter(o => o.n).sort((a, b) => b.n - a.n);
+  $('proposto').replaceChildren(...(l[0] ? [carta(l[0].x)] : []));
 }
 
 const ISTRUZIONI = () => `Sei l'assistente del negozio di abbigliamento ${NOME}. Parli con un cliente, in italiano semplice e cordiale, massimo 2 frasi brevi, senza elenchi né simboli.
@@ -148,7 +212,7 @@ function parla(t) {
 }
 async function prova(testo) {
   if (occupato || !testo.trim()) return;
-  occupato = true; pronti(false); $('risposta').textContent = '…'; dillo('tempi', 'Il telefono sta pensando…'); dillo('controllo', '');
+  occupato = true; pronti(false); $('risposta').textContent = '…'; dillo('tempi', 'Il telefono sta pensando…'); dillo('controllo', ''); $('proposto').replaceChildren();
   const t0 = performance.now(), sec = () => ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',');
   const c = new AbortController(), limite = setTimeout(() => c.abort(), 90000);
   let tutto = '', primo = '';
@@ -171,7 +235,7 @@ async function prova(testo) {
     }
     if (!tutto.trim()) throw new Error('risposta vuota');
     dillo('tempi', 'Prima parola dopo ' + primo + ' secondi, risposta completa in ' + sec() + ' secondi');
-    verifica(tutto); parla(tutto);
+    verifica(tutto); mostraProposto(tutto); parla(tutto);
   } catch (e) {
     if (!tutto) $('risposta').textContent = '—';
     dillo('tempi', e.name === 'AbortError' ? 'Troppo lento: nessuna risposta completa in 90 secondi.' : e.name === 'TypeError' ? 'Collegamento perso: controlla che il server sia ancora avviato sul telefono.' : 'Non riuscito: ' + e.message, 'no');
@@ -182,6 +246,7 @@ $('chiedi').onclick = () => prova($('domanda').value);
 ['Mi fai un po\' di sconto?', 'Cerco un regalo sotto i 30 euro', 'C\'è la taglia 8 anni?'].forEach(t => {
   const b = document.createElement('button'); b.className = 'chiaro prova'; b.disabled = true; b.textContent = t; b.onclick = () => { $('domanda').value = t; prova(t); }; $('pronte').append(b);
 });
+$('ricarica').onclick = carica;
 carica();
 </script>
 </body>
