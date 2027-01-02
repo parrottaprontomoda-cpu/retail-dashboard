@@ -86,6 +86,7 @@
   <label for="i-ip">Telefono con l'IA (indirizzo in OlliteRT, scheda Status)</label><input type="text" id="i-ip" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="192.168…:8000">
   <p id="st-ia" role="status" style="margin:8px 0"></p>
   <button class="bt" id="b-collega" style="margin-bottom:14px">Collega l'IA</button>
+  <p id="st-voce" role="status"></p>
   <p id="avv"></p><p id="ver" style="font-size:14px;opacity:.7"></p>
   <button class="bt pieno" id="b-avvia">Avvia</button>
 </div></div>
@@ -119,7 +120,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '1';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '2';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -144,6 +145,7 @@ let S = { dist: 4, pausa: 30, frasi: INIZIALI, voce: true, nomeVoce: '', ritmo: 
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
 // chi aveva già salvato le impostazioni riceve la frase della card una volta sola (poi può toglierla)
 if (!S.card) { if (!S.frasi.includes('Hai già la nostra card')) S.frasi = S.frasi.trim() + '\n' + CARD; S.card = 1; try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+if (!S.paola) { S.nomeVoce = 'paola'; S.paola = 1; }   // voce Paola già scelta; si cambia da ⚙️
 const salva = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
 
 // ===== PROPOSTE =====
@@ -244,10 +246,81 @@ function pronuncia(t) {
   return t;
 }
 let giroVoce = 0, parlaAdesso = false, sicurezza = 0;
-function parla(t) {
+const pezziDi = t => (pronuncia(t).match(/[^.!?]+[.!?]*/g) || []).map(x => x.trim()).filter(Boolean);
+function zitto() { giroVoce++; clearTimeout(sicurezza); parlaAdesso = false; lettore.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+
+// --- Paola: voce naturale creata dentro il tablet (voce/paola.js). Le frasi pronte restano salvate e partono subito.
+const lettore = new Audio(), FRASI_C = 'voce-paola-frasi';
+let PAO = null, paoStato = 'spenta', paoErr = '', paoRitmo = 0, lavoro = null, attesaP = [], nJob = 0;
+const fatte = new Set();
+const durata = () => +(95 / S.ritmo).toFixed(3);
+const chiave = x => location.origin + '/frase/' + durata() + '/' + encodeURIComponent(x);
+const diPaola = () => S.nomeVoce === 'paola' && paoStato === 'pronta';
+function statoVoce() {
+  $('st-voce').textContent = S.nomeVoce !== 'paola' ? '' : paoStato === 'pronta' ? '🔊 Voce Paola pronta' : paoStato === 'carico' ? '🔊 Scarico la voce Paola (circa 100 MB, solo la prima volta)… aspetta "pronta" prima di premere Avvia' : paoStato === 'errore' ? '🔊 Voce Paola non disponibile su questo tablet: uso quella normale (' + paoErr + ')' : '';
+  $('st-voce').className = paoStato === 'pronta' ? 'ok' : paoStato === 'errore' ? 'no' : '';
+}
+function accendiPaola() {
+  if (PAO || S.nomeVoce !== 'paola') return statoVoce();
+  paoStato = 'carico'; statoVoce();
+  const guasto = m => { paoStato = 'errore'; paoErr = m; try { PAO.terminate(); } catch (e) {} PAO = null; [lavoro, ...attesaP].filter(Boolean).forEach(j => j.no(new Error(m))); lavoro = null; attesaP = []; statoVoce(); };
+  try { PAO = new Worker('voce/paola.js?v=1'); } catch (e) { return guasto('browser non adatto'); }
+  PAO.onerror = e => guasto(e.message || 'errore');
+  PAO.onmessage = ({ data }) => {
+    if (data.pronta) { paoStato = 'pronta'; statoVoce(); return; }
+    if (!lavoro) return data.errore && guasto(data.errore);
+    const j = lavoro; lavoro = null;
+    if (data.errore) j.no(new Error(data.errore)); else { paoRitmo = data.calcolo / data.audio; j.ok(new Blob([data.wav], { type: 'audio/wav' })); }
+    avantiP();
+  };
+  caches.open(FRASI_C).then(c => c.keys()).then(k => k.forEach(x => fatte.add(x.url))).catch(() => {});
+  PAO.postMessage({ id: 0 });
+}
+function avantiP() { if (lavoro || !attesaP.length || !PAO) return; lavoro = attesaP.shift(); PAO.postMessage({ id: ++nJob, testo: lavoro.testo, durata: durata() }); }
+const inCorso = new Map();
+function audioDi(x, urgente) {
+  const k = chiave(x); if (inCorso.has(k)) return inCorso.get(k);
+  const p = (async () => {
+    let c = null; try { c = await caches.open(FRASI_C); const r = await c.match(k); if (r) return await r.blob(); } catch (e) {}
+    const b = await new Promise((ok, no) => { attesaP[urgente ? 'unshift' : 'push']({ testo: x, ok, no }); avantiP(); });
+    try { await c.put(k, new Response(b)); fatte.add(k); const t = await c.keys(); for (const o of t.slice(0, Math.max(0, t.length - 300))) { await c.delete(o); fatte.delete(o.url); } } catch (e) {}
+    return b;
+  })();
+  inCorso.set(k, p); const via = () => inCorso.delete(k); p.then(via, via); return p;
+}
+const frasePronta = o => pezziDi(o.voce).every(x => fatte.has(chiave(x)));
+// quando non c'è nessuno davanti prepara le frasi, una alla volta: prima quelle fisse, poi le prossime offerte
+setInterval(() => {
+  if (!diPaola() || lavoro || attesaP.length || inCorso.size || parlaAdesso || !libero() || Date.now() - ultimoVisto < 6000) return;
+  const voci = ['Buongiorno! Buon pomeriggio! Buonasera!', 'Vediamo un po\'.', 'Chiedi in cassa la tua taglia.', 'Ottima scelta. Chiedi in cassa, ti aiutiamo subito.', 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.'].concat(leggiFrasi().map(f => f.voce), coda.map(o => o.voce), PRODOTTI.slice(0, 150).map(o => o.voce));
+  for (const t of voci) for (const x of pezziDi(t)) if (!fatte.has(chiave(x))) return void audioDi(x).catch(() => {});
+}, 700);
+function prossimaDaDire() {   // tra le prossime proposte sceglie la prima già pronta a voce
+  if (!diPaola()) return prossima();
+  if (!coda.length) coda.unshift(prossima());
+  const i = coda.findIndex(frasePronta); return i > 0 ? coda.splice(i, 1)[0] : prossima();
+}
+async function parlaPaola(t, limite) {
+  const mio = ++giroVoce, pezzi = pezziDi(t); let detti = 0;
+  parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => { if (mio === giroVoce) parlaAdesso = false; }, 90000);
+  try {
+    for (let k = 0; k < pezzi.length; k++) {
+      const a = audioDi(pezzi[k], true), b = await (k ? a : Promise.race([a, new Promise((_, no) => setTimeout(() => no(new Error('lenta')), limite))]));
+      if (mio !== giroVoce) return;
+      if (pezzi[k + 1]) audioDi(pezzi[k + 1], true).catch(() => {});   // intanto prepara la frase dopo
+      const u = URL.createObjectURL(b); lettore.src = u;
+      await new Promise((ok, no) => { lettore.onended = lettore.onpause = ok; lettore.onerror = () => no(new Error('audio')); lettore.play().catch(no); });
+      URL.revokeObjectURL(u); detti++; if (mio !== giroVoce) return;
+      await new Promise(ok => setTimeout(ok, 120)); if (mio !== giroVoce) return;
+    }
+    parlaAdesso = false;
+  } catch (e) { console.warn('paola', e); if (mio === giroVoce) { parlaAdesso = false; if (!detti) parlaTablet(t); } }
+}
+function parla(t, limite) { if (!S.voce) return; zitto(); if (diPaola()) parlaPaola(t, limite || 12000); else parlaTablet(t); }
+function parlaTablet(t) {
   if (!S.voce || !window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const mio = ++giroVoce, pezzi = pronuncia(t).match(/[^.!?]+[.!?]*/g).map(x => x.trim()).filter(Boolean);   // una frase alla volta: respiro naturale tra l'una e l'altra
+  const mio = ++giroVoce, pezzi = pezziDi(t);   // una frase alla volta: respiro naturale tra l'una e l'altra
   parlaAdesso = true; clearTimeout(sicurezza); sicurezza = setTimeout(() => parlaAdesso = false, 25000);
   const avanti = k => {
     if (mio !== giroVoce) return;
@@ -304,10 +377,10 @@ async function giro() {
       if (servita && t - ultimaFrase > Math.max(90, S.pausa) * 1000) servita = false;   // chi resta in cassa sente una seconda proposta
       if (!servita && libero() && $('v-imp').hidden && !parlaAdesso && (t - vistoDa >= FERMO || modo === 'movimento') && t - ultimaFrase > S.pausa * 1000) {
         servita = true; ultimaFrase = t; avvicinamenti++;
-        const o = prossima(); mostra(o, true); parla(saluto() + '! ' + o.voce); ultimoCambio = t;
+        const o = prossimaDaDire(); mostra(o, true); parla(saluto() + '! ' + o.voce); ultimoCambio = t;
       }
     }
-    if (!$('v-imp').hidden) $('diag').textContent = (modo === 'persone' ? 'Riconosce la presenza di un volto' : modo === 'movimento' ? 'Usa il movimento (rilevatore di volti non disponibile)' : 'Sto preparando la telecamera…') + ' · ' + (c ? '✅ vedo qualcuno' : 'nessuno a questa distanza') + ' · segnale ' + Math.round(forza * 100) + ' · proposte dette ' + avvicinamenti + ' · mi interessa ' + interessi + ' · offerte del catalogo ' + PRODOTTI.length + (VOCE || !window.speechSynthesis ? '' : ' · voce italiana non trovata');
+    if (!$('v-imp').hidden) $('diag').textContent = (modo === 'persone' ? 'Riconosce la presenza di un volto' : modo === 'movimento' ? 'Usa il movimento (rilevatore di volti non disponibile)' : 'Sto preparando la telecamera…') + ' · ' + (c ? '✅ vedo qualcuno' : 'nessuno a questa distanza') + ' · segnale ' + Math.round(forza * 100) + ' · proposte dette ' + avvicinamenti + ' · mi interessa ' + interessi + ' · offerte del catalogo ' + PRODOTTI.length + (VOCE || !window.speechSynthesis ? '' : ' · voce italiana non trovata') + (S.nomeVoce !== 'paola' ? '' : ' · Paola: ' + paoStato + (paoErr ? ' ' + paoErr : '') + (paoRitmo ? ', ' + paoRitmo.toFixed(1).replace('.', ',') + ' s di lavoro per ogni secondo di voce' : '') + ', frasi pronte ' + fatte.size);
   }
   setTimeout(giro, 300);
 }
@@ -332,7 +405,7 @@ $('b-avvia').onclick = async () => {
     $('b-avvia').disabled = false; return;
   }
   sveglio(); setInterval(() => { if (blocco && blocco.released && !document.hidden) sveglio(); }, 30000); $('v-inizio').hidden = true;
-  parla('Vetrina pronta.'); if (!IA && $('i-ip').value) collega(); giro(); preparaRilevatore();
+  if (S.nomeVoce !== 'paola' || diPaola()) parla('Vetrina pronta.'); if (!IA && $('i-ip').value) collega(); giro(); preparaRilevatore();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && video.srcObject) { sveglio(); video.play().catch(() => {}); } });
 
@@ -365,7 +438,7 @@ function scelta(testo) {   // al massimo 14 articoli: prima quelli che somiglian
 const importi = t => [...String(t).matchAll(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)|€\s*(\d+(?:[.,]\d{1,2})?)/gi)].map(m => Number((m[1] || m[2]).replace(',', '.')));
 async function chiedi(domanda) {
   if (!IA || occupata || !domanda.trim()) return;
-  occupata = true; chiudiIA(); if (window.speechSynthesis) { giroVoce++; speechSynthesis.cancel(); parlaAdesso = false; }
+  occupata = true; chiudiIA(); zitto(); if (diPaola() && fatte.has(chiave(pezziDi('Vediamo un po\'.')[0]))) parla('Vediamo un po\'.');
   mostra({ titolo: 'Un attimo, ci penso…', voce: '' }, false);
   const l = scelta(domanda), c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
   let o = { titolo: 'Chiedi in cassa', desc: '', voce: 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.' };
@@ -382,7 +455,7 @@ async function chiedi(domanda) {
     else if (m && sicuro) o = { titolo: testo, voce: testo };
   } catch (e) { console.warn('ia', e); }
   finally { clearTimeout(t); occupata = false; }
-  mostra(o, false); parla(o.voce); ultimaFrase = Date.now(); ultimoCambio = Date.now() + 20000;   // la risposta resta mezzo minuto
+  mostra(o, false); parla(o.voce, 20000); ultimaFrase = Date.now(); ultimoCambio = Date.now() + 20000;   // la risposta resta mezzo minuto
 }
 function chiudiIA() { clearTimeout(chiusura); $('v-ia').hidden = true; $('i-dom').value = $('i-acq').value = ''; document.activeElement?.blur?.(); }
 const resta = () => { clearTimeout(chiusura); chiusura = setTimeout(chiudiIA, 45000); };   // se il cliente se ne va, si torna alle offerte
@@ -397,16 +470,17 @@ $('i-dom').onkeydown = e => { if (e.key === 'Enter') daDomanda(); }; $('i-acq').
 // ===== PULSANTI =====
 ['pointerdown', 'scroll', 'touchmove'].forEach(e => $('desc').addEventListener(e, () => { if ($('desc').scrollTop) ultimoCambio = Date.now(); }, { passive: true }));   // chi legge non perde la pagina
 const disegnaVoce = () => $('b-voce').textContent = S.voce ? '🔊' : '🔇';
-$('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.voce && window.speechSynthesis) { giroVoce++; speechSynthesis.cancel(); parlaAdesso = false; } };
-$('b-altra').onclick = () => { const o = prossima(); mostra(o, false); parla(o.voce); ultimoCambio = ultimaFrase = Date.now(); };
+$('b-voce').onclick = () => { S.voce = !S.voce; salva(); disegnaVoce(); if (!S.voce) zitto(); };
+$('b-altra').onclick = () => { const o = prossimaDaDire(); mostra(o, false); parla(o.voce); ultimoCambio = ultimaFrase = Date.now(); };
 $('b-int').onclick = () => { interessi++; $('b-int').textContent = attuale.codice ? 'Chiedi in cassa: ' + attuale.codice : 'Chiedi in cassa'; parla('Ottima scelta. Chiedi in cassa, ti aiutiamo subito.'); ultimoCambio = Date.now() + 15000; };
 const etichette = () => { $('t-dist').textContent = NOMI_DIST[$('i-dist').value - 1]; $('t-pausa').textContent = $('i-pausa').value + ' secondi'; $('t-ritmo').textContent = $('i-ritmo').value + '%'; };
 $('b-imp').onclick = () => { $('i-dist').value = S.dist; $('i-pausa').value = S.pausa; $('i-frasi').value = S.frasi; $('i-pron').value = S.pron; $('i-ritmo').value = S.ritmo; scegliVoce();
-  $('i-voce').replaceChildren(...(VOCI.length ? VOCI : [{ name: 'Nessuna voce italiana sul tablet', voiceURI: '' }]).map((v, k) => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = (VOCI.length ? (k + 1) + '. ' : '') + v.name + (v.localService === false ? ' (online)' : ''); o.selected = v === VOCE; return o; }));
+  const op = document.createElement('option'); op.value = 'paola'; op.textContent = 'Paola, naturale (consigliata)'; op.selected = S.nomeVoce === 'paola';
+  $('i-voce').replaceChildren(op, ...(VOCI.length ? VOCI : [{ name: 'Nessuna voce italiana sul tablet', voiceURI: '' }]).map((v, k) => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = (VOCI.length ? (k + 1) + '. ' : '') + v.name + (v.localService === false ? ' (online)' : ''); o.selected = S.nomeVoce !== 'paola' && v === VOCE; return o; }));
   etichette(); $('posto-video').append(video); video.play().catch(() => {}); $('v-imp').hidden = false; };
 $('i-dist').oninput = () => { S.dist = +$('i-dist').value; etichette(); }; $('i-pausa').oninput = etichette;
-const provaVoce = () => { S.pron = $('i-pron').value; parla(saluto() + '! ' + ((PRODOTTI[0] || leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce)); };
-$('i-voce').onchange = () => { S.nomeVoce = $('i-voce').value; salva(); scegliVoce(); provaVoce(); };
+const provaVoce = () => { S.pron = $('i-pron').value; parla(saluto() + '! ' + ((PRODOTTI[0] || leggiFrasi()[0] || { voce: 'Benvenuto.' }).voce), 60000); };
+$('i-voce').onchange = () => { S.nomeVoce = $('i-voce').value; salva(); scegliVoce(); accendiPaola(); if (S.nomeVoce !== 'paola' || diPaola()) provaVoce(); };
 $('i-ritmo').oninput = etichette; $('i-ritmo').onchange = () => { S.ritmo = +$('i-ritmo').value; salva(); provaVoce(); };
 $('b-salva').onclick = () => { S.dist = +$('i-dist').value; S.pausa = +$('i-pausa').value; S.frasi = $('i-frasi').value; S.pron = $('i-pron').value; salva(); coda = []; $('deposito').append(video); video.play().catch(() => {}); $('v-imp').hidden = true; };
 $('b-prova').onclick = provaVoce;
@@ -419,7 +493,7 @@ fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' }).then(r => r
   if (m && +m[1] > +VERSIONE && (+q.get('g') || 0) < 3 && !video.srcObject) { q.set('v', m[1] + '-' + Date.now()); q.set('g', (+q.get('g') || 0) + 1); location.replace(location.pathname + '?' + q); }
 }).catch(() => {});
 $('insegna').textContent = NOME; document.title = 'Vetrina parlante · ' + NOME;
-disegnaVoce(); mostra(prossima(), false); caricaProdotti(); setInterval(caricaProdotti, 30 * 60000);
+disegnaVoce(); accendiPaola(); mostra(prossima(), false); caricaProdotti(); setInterval(caricaProdotti, 30 * 60000);
 if (q.get('prova')) setInterval(() => { $('avv').textContent = PRODOTTI.map(x => x.marca + ' => ' + x.voce).join(' ### '); }, 2000);
 if (q.get('prova')) window.__v = { stato: () => ({ modo, forza, avvicinamenti, prodotti: PRODOTTI.length, voci: PRODOTTI.map(x => x.voce), attuale }) };
 </script>
