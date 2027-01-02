@@ -62,6 +62,8 @@
   #c-vant{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:22px 0}
   .vant{background:#fff;border:2px solid var(--chiaro);border-radius:18px;padding:14px 26px;min-width:210px;font-size:19px}
   .vant b{display:block;font-size:clamp(34px,4.6vw,54px);line-height:1.1;color:var(--rosso)}
+  #c-manca{font-size:clamp(22px,3vw,34px);margin:0 auto 16px;max-width:900px} #c-manca b{color:var(--rosso);white-space:nowrap}
+  .capo s{opacity:.65;font-size:17px;margin-right:8px} .capo em{font-style:normal;background:var(--rosso);color:#fff;border-radius:8px;padding:2px 8px;font-size:17px}
   #c-tit{font-size:24px;margin-bottom:12px}
   #c-capi{display:flex;justify-content:center;gap:18px}
   .capo{flex:0 1 240px;min-width:0;background:#fff;border-radius:16px;padding:10px;font-size:18px}
@@ -104,7 +106,7 @@
 </div></div>
 
 <div class="velo" id="v-cli" hidden><div class="dentro">
-  <div id="c-nome"></div><div id="c-vant"></div><div id="c-tit"></div><div id="c-capi"></div>
+  <div id="c-nome"></div><div id="c-vant"></div><div id="c-manca"></div><div id="c-tit"></div><div id="c-capi"></div>
 </div></div>
 
 <div class="velo" id="v-ia" hidden><div class="box">
@@ -136,7 +138,7 @@
 <script type="module">
 const API_URL = 'https://script.google.com/macros/s/AKfycbx09XG2XA-PrkoaueaWySeYOm8IxKX4BtNv7oTGJqxBkqkUWJOoZsSKabh1RlXFBcKVIw/exec';
 const TV = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/';   // gira tutto dentro il tablet
-const VERSIONE = '4';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
+const VERSIONE = '5';   // da aumentare a ogni modifica: all'apertura il tablet passa da solo alla versione più nuova
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -315,7 +317,7 @@ const frasePronta = o => pezziDi(o.voce).every(x => fatte.has(chiave(x)));
 // quando non c'è nessuno davanti prepara le frasi, una alla volta: prima quelle fisse, poi le prossime offerte
 setInterval(() => {
   if (!diPaola() || lavoro || attesaP.length || inCorso.size || parlaAdesso || !libero() || Date.now() - ultimoVisto < 6000) return;
-  const voci = [CASSA || DEMO ? BENV_CLI : '', 'Buongiorno! Buon pomeriggio! Buonasera!', 'Vediamo un po\'.', 'Chiedi in cassa la tua taglia.', 'Ottima scelta. Chiedi in cassa, ti aiutiamo subito.', 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.'].concat(leggiFrasi().map(f => f.voce), coda.map(o => o.voce), PRODOTTI.slice(0, 150).map(o => o.voce));
+  const voci = [CASSA || DEMO ? BENV_CLI + ' ' + BENV_CAR : '', 'Buongiorno! Buon pomeriggio! Buonasera!', 'Vediamo un po\'.', 'Chiedi in cassa la tua taglia.', 'Ottima scelta. Chiedi in cassa, ti aiutiamo subito.', 'Per questo è meglio chiedere in cassa: ti aiutiamo subito.'].concat(leggiFrasi().map(f => f.voce), coda.map(o => o.voce), PRODOTTI.slice(0, 150).map(o => o.voce));
   for (const t of voci) for (const x of pezziDi(t)) if (!fatte.has(chiave(x))) return void audioDi(x).catch(() => {});
 }, 700);
 function prossimaDaDire() {   // tra le prossime proposte sceglie la prima già pronta a voce
@@ -459,6 +461,8 @@ async function chiediCassa() {
   finally { clearTimeout(t); }
 }
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+let cliDati = null, carDati = null, firmaCar = '', carDetto = false, congedo = false;   // congedo: sta mostrando "Grazie, a presto!"
+const BENV_CAR = 'Con la spesa di oggi puoi avere un capo scontato. Guarda sullo schermo e chiedi in cassa.';
 function mostraCliente(d) {
   $('c-nome').textContent = 'Ciao' + (d.nome ? ' ' + d.nome : '') + '!';
   const v = [], dato = (n, t) => { const x = el('div', 'vant'); x.append(el('b', '', n), t); v.push(x); };
@@ -469,9 +473,33 @@ function mostraCliente(d) {
   let capi = (d.capi || []).map(a => CATALOGO.get(String(a.codice || '').trim().toUpperCase())).filter(Boolean).slice(0, 3), tit = 'Scelti per te, li trovi qui in negozio';
   if (d.capi && !capi.length) { capi = PRODOTTI.slice(0, 40).sort(() => Math.random() - .5).slice(0, 3); tit = 'Le offerte di oggi'; }
   $('c-tit').textContent = capi.length ? tit : '';
-  $('c-capi').replaceChildren(...capi.map(x => { const c = el('div', 'capo'), i = new Image(); i.alt = ''; i.src = x.img; i.onerror = () => i.remove(); c.append(i, x.titolo, el('b', '', eur(x.ora))); return c; }));
+  disegnaCapi(capi);
 }
-function viaCliente() { clearTimeout(chiudiCli); $('v-cli').hidden = true; $('c-nome').textContent = ''; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); ultimoCambio = ultimaFrase = Date.now(); mostra(prossima(), false); }
+function disegnaCapi(capi) {
+  $('c-capi').replaceChildren(...capi.map(x => { const c = el('div', 'capo'), i = new Image(); i.alt = ''; i.src = x.img; i.onerror = () => i.remove(); if (x.img) c.append(i); c.append(x.titolo, el('b', '', eur(x.ora))); if (x.prima) c.append(el('s', '', eur(x.prima)), el('em', '', '-' + x.sconto + '%')); return c; }));
+}
+// Cross selling sul carrello aperto: la cassa dice quali capi il cliente puo' avere scontati con la spesa fatta finora (anche senza card)
+function mostraCarrello() {
+  const c = carDati; $('c-manca').replaceChildren();
+  if (!c) return;
+  if (!cliDati) { $('c-nome').textContent = 'Un vantaggio per te'; $('c-vant').replaceChildren(); $('c-tit').textContent = ''; $('c-capi').replaceChildren(); }
+  if (c.capi.length) {
+    $('c-tit').textContent = c.capi.length > 1 ? 'Con la spesa di oggi puoi avere uno di questi capi scontato: vale solo adesso, chiedi in cassa' : 'Con la spesa di oggi puoi avere questo capo scontato: vale solo adesso, chiedi in cassa';
+    disegnaCapi(c.capi.map(a => { const k = CATALOGO.get(String(a.codice).toUpperCase()); return { titolo: k ? k.titolo : frase(nomeDa(a.nome) || a.nome), img: k ? k.img : '', ora: a.prezzo, prima: a.listino, sconto: Math.round(a.sconto) }; }));
+  }
+  if (c.manca) $('c-manca').append('Ti mancano solo ', el('b', '', eur(c.manca)), c.capi.length ? ' per averne ancora di più' : ' per avere un capo scontato del ' + Math.round(c.sconto) + '%');
+}
+function dilloDopo(t, n = 0) { if (parlaAdesso && n < 40) return void setTimeout(() => dilloDopo(t, n + 1), 400); if (!$('v-cli').hidden) parla(t); }
+function arrivaCarrello(c) {
+  const f = c ? JSON.stringify(c) : ''; if (f === firmaCar) return; firmaCar = f; carDati = c;
+  if (!c) { carDetto = false; $('c-manca').replaceChildren(); if (!cliDati && !$('v-cli').hidden && !congedo) viaCliente(); else if (cliDati) mostraCliente(cliDati); return; }
+  congedo = false;
+  if (cliDati) mostraCliente(cliDati); else chiudiIA();
+  mostraCarrello(); $('v-cli').hidden = false;
+  if (c.capi.length && !carDetto) { carDetto = true; dilloDopo(BENV_CAR); }
+  clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, c.capi.length || cliDati ? 60000 : 20000);
+}
+function viaCliente() { cliDati = null; congedo = false; $('c-manca').replaceChildren(); $('c-tit').textContent = ''; clearTimeout(chiudiCli); $('v-cli').hidden = true; $('c-nome').textContent = ''; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); ultimoCambio = ultimaFrase = Date.now(); mostra(prossima(), false); }
 let firmaCli = '';
 function arrivaCassa(m) {
   if (!m.dati && m.id && m.id === idCli) cardFino = Math.min(cardFino, Date.now() + 90000);   // vendita chiusa: ancora un minuto e mezzo, poi puo' esserci un altro cliente
@@ -479,11 +507,13 @@ function arrivaCassa(m) {
     const f = m.id + JSON.stringify(m.dati); if (f === firmaCli) return; firmaCli = f;
     const nuovo = m.id !== idCli; if (!nuovo && $('v-cli').hidden) return;   // gia' chiuso: non si riapre
     idCli = m.id; if (nuovo) { cliDa = Date.now(); cardFino = Date.now() + 600000; chiudiIA(); }
-    mostraCliente(m.dati); $('v-cli').hidden = false;
+    congedo = false; cliDati = m.dati; mostraCliente(m.dati); if (carDati) mostraCarrello(); $('v-cli').hidden = false;
     if (nuovo) parla(BENV_CLI);
     clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, 60000);
-  } else if (m.id === idCli && idCli && !$('v-cli').hidden && firmaCli !== 'fine') {
-    firmaCli = 'fine'; $('c-nome').textContent = 'Grazie, a presto!'; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); $('c-tit').textContent = '';
+  } else if (m.id === idCli && idCli && firmaCli !== 'fine') {
+    firmaCli = 'fine'; const aperta = cliDati && !$('v-cli').hidden; cliDati = null;
+    if (!aperta) return;
+    congedo = true; $('c-manca').replaceChildren(); $('c-nome').textContent = 'Grazie, a presto!'; $('c-vant').replaceChildren(); $('c-capi').replaceChildren(); $('c-tit').textContent = '';
     clearTimeout(chiudiCli); chiudiCli = setTimeout(viaCliente, 5000);
   }
 }
@@ -492,10 +522,12 @@ async function ascoltaCassa() {
     const d = { nome: 'Maria', punti: 120 }, id = Date.now();
     setTimeout(() => arrivaCassa({ id, dati: d }), 6000);
     setTimeout(() => arrivaCassa({ id, dati: Object.assign({}, d, { buoni: { n: 2, euro: 10, scade: '10/01' }, altri: ['COMPLEANNO'], capi: [...CATALOGO.keys()].slice(0, 3).map(codice => ({ codice })) }) }), 9000);
-    return void setTimeout(() => arrivaCassa({ id, dati: null }), 40000);
+    setTimeout(() => arrivaCarrello({ capi: [], manca: 18, sconto: 30 }), 20000);
+    setTimeout(() => arrivaCarrello({ capi: [...CATALOGO.entries()].sort((a, b) => a[1].ora - b[1].ora).slice(0, 2).map(([codice, x]) => ({ codice, nome: x.titolo, listino: x.ora, prezzo: Math.round(x.ora * 70) / 100, sconto: 30 })), manca: 0, sconto: 30 }), 29000);
+    return void setTimeout(() => { arrivaCassa({ id, dati: null }); arrivaCarrello(null); }, 52000);
   }
   if (!CASSA) return;
-  if (!document.hidden) try { const m = await chiediCassa(); if (m.ok) arrivaCassa(m); } catch (e) {}
+  if (!document.hidden) try { const m = await chiediCassa(); if (m.ok) { arrivaCassa(m); arrivaCarrello(m.carrello || null); } } catch (e) {}
   setTimeout(ascoltaCassa, !$('v-cli').hidden || Date.now() - ultimoVisto < 30000 ? 2000 : 6000);   // piu' spesso se c'e' qualcuno davanti
 }
 $('v-cli').onclick = viaCliente;   // un tocco chiude la scheda
